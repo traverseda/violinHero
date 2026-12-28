@@ -1,5 +1,20 @@
 # Needs a decision
 
+- Guide tone (on hold): the laptop plays the note under the line so you hear
+  beats against it. Through speakers the microphone hears it, and since it
+  is always the right note it would score itself. One way, tried and taken
+  out again: measure how loud the tone reaches the microphone during the
+  count-in and ignore quieter pitches (it worked on a synthetic test). The
+  worry: a quiet violin (0.003–0.05 RMS in the first recordings) could fall
+  under the gate and stop counting. Headphones avoid all of it.
+
+- Which lines get tapes on the note guide and the 3D board: now 1, high 2
+  and 3 (D and A major). Some teachers also tape low 2 or 4.
+- The game assumes a 325 mm string for its millimetre advice; the note
+  guide lets you set yours. Should the game take the same setting?
+- Bow-change gate: in wait mode a missed bow change holds the song. Check
+  live whether it hears yours reliably, or keep it off by default.
+
 - Pitch detection has been checked against one real recording (open strings
   plucked, a finger slide). It still needs checking on sustained bowing and
   fast passages.

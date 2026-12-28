@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { fingerOffsetMm, fingeringFor, midiToName, nameToMidi, stopFraction } from '../src/violin.ts'
+import { fingerOffsetMm, fingeringFor, midiToName, nameToMidi, stopFraction, wrongNoteHint } from '../src/violin.ts'
 
 test('note names round-trip', () => {
   for (const n of ['G3', 'C#5', 'A4', 'B5']) assert.equal(midiToName(nameToMidi(n)!), n)
@@ -41,4 +41,13 @@ test('pitch error maps to finger distance', () => {
   assert.equal(fingerOffsetMm(3, 3), 0)
   // The same pitch error is a smaller distance further up the string.
   assert.ok(fingerOffsetMm(7.1, 7) < fingerOffsetMm(2.1, 2))
+})
+
+test('a wrong note is explained by string or by finger', () => {
+  const g = fingeringFor(55)! // open G
+  assert.equal(wrongNoteHint(62, g), 'That is the D string: raise your bow arm to the G')
+  const e = fingeringFor(76)!
+  assert.equal(wrongNoteHint(69, e), 'That is the A string: lower your bow arm to the E')
+  const cs = fingeringFor(73)! // C#5, high 2 on A
+  assert.equal(wrongNoteHint(72, cs), 'You are playing C5 (low 2 on A), a little low')
 })

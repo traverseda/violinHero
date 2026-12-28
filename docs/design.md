@@ -116,18 +116,49 @@ A note is never won by a single lucky frame:
   within tolerance: perfect from 70%, good from 40%, OK from 10%.
 - **Wait for me.** The song waits at each note, and then moves through the
   note only while you are in tune. Finishing a note means playing all of it.
-  The grade is how much of your time on the note, after first finding it,
-  was in tune. The time spent finding it is reported separately, not
-  graded: a beginner should be able to search without being punished.
+  The grade is how much of the time the note was under the line you were in
+  tune. After the first 0.3 s (time to react), searching for the note and
+  playing wrong notes count against it. An earlier version left the search
+  out, and a beginner who took seconds to find every note still got three
+  stars for holding each one once found.
+- **Centred, not just inside.** A note held 15–20¢ off is inside a ±40¢
+  tolerance but is not perfect: a note averaging more than 10¢ off is at
+  best good, more than 20¢ at best OK.
+- **Wrong notes.** More than 0.6 of a semitone from the note is a different
+  note, not an out-of-tune one. Each wrong note lasting 80 ms or more is
+  counted by what was played, so the report can say "most often C5 (low 2
+  on A) when the song wanted C#5 (high 2 on A)". Sliding through one on the
+  way to the right note is not counted.
 - **Grace at the ends.** Players stop a note a little early to change bow
   or move on, and the detector needs about 0.1 s to lock on. The last
   quarter of each note, at most 0.3 s, is optional: in wait mode, letting
   go there finishes the note. In play mode, the first 0.1 s and that tail
   only count when you are in tune.
+- **Bow changes.** Each new note is a new stroke unless it is slurred, so it
+  needs a bow change. Which direction is not checked, only that the bow
+  reversed. `src/bowchange.ts` hears a change as the short dip in loudness
+  when the string stops: in the first recording real changes dipped 25–36
+  dB, scratches within a stroke 12–17 dB, so the threshold is 18 dB.
+  Wait mode holds a new note until a change is heard ("Change bow" on the
+  highway). In play mode, a note started without one is marked "same bow"
+  and drops one grade. The bow view flashes "bow change ✓" when one is
+  heard, so you can see it is working. **Bow changes** in the header turns
+  all of this off (URL `bows=0`) if it misses yours.
 - The streak multiplies points by up to 2× after 20 good notes in a row.
 
 While you play, the highway shows:
 - on each note, a bar filling as you play it
+- inside each note, the review's trace of your pitch: across the block is
+  flat (left, finger towards the scroll) to sharp (right, towards the
+  bridge), the pale band is the tolerance, and the trace grows up the block
+  as you play. It stays on the block as it scrolls away, so the last few
+  notes stay readable. On an open string the trace shows the string's
+  tuning, not a finger.
+- on notes coming up, a dashed line where you tended to be on that note in
+  your last three replays of the song ("last time −14¢", or "string was
+  −19¢" for open strings), when it was 8¢ or more off
+- in wait mode, on a wrong note, what you are playing: on the wrong string,
+  which way to move the bow arm (higher for the G side, lower for the E)
 - above a note you are near but not on, an arrow and the number of cents
   to move
 - in wait mode, what to play and why the song is holding
@@ -155,6 +186,51 @@ a chart of those runs, and your practice streak. When a change is worth
 trying, it offers it: a slower speed after a weak run, or a stricter
 tolerance or Play along after a clean one.
 
+### Replays
+
+Every finished run is also kept as a replay (`src/replay.ts`): the pitch you
+played, 20 times a second, and which note the song wanted at that moment.
+No audio is kept, only pitch, so a minute of playing is about 15 kB and the
+last 25 runs fit easily in localStorage. If storage is full, the oldest are
+dropped.
+
+**Review this run** on the results screen, or **Replays** in the header,
+opens a piano roll of the run: the song's notes as bands as wide as the
+tolerance, your pitch as a line coloured green (in tune), amber (out of
+tune) or red (wrong note). A strip below shows the whole run in the same
+colours; click it to jump. The list of mistakes is the "diff": each wrong
+note, each stretch out of tune (with millimetres to move the finger), each
+wait for a note to start, and notes you carried on playing after the song
+moved on. Clicking one plays it back with a second either side. Playback
+resynthesises your pitch, the song's, or both together, so you can hear
+the difference.
+
+### Progress
+
+Each run now also records a handful of skills (`src/progress.ts`): time in
+tune and intonation (cents from the centre), both on fingered notes only,
+since an open string's pitch is the tuning and not the player; timing (how
+late each note starts, play mode); right notes (no wrong string or finger);
+time to find a note (wait mode); steadiness while holding; and bow changes
+(play mode). A skill a run cannot show is left out for that run, so an
+open-strings run measures timing, finding, the right string, steadiness
+and bowing. Each
+maps to a 0–100% level, where 100% is where a teacher would stop
+commenting, so they can be shown side by side and averaged into an overall
+level. **Progress** shows a radar chart of the skills (filled: your last three runs; dashed: the three before, so you can see the shape grow), the overall level over time, each skill's level
+from your last three runs against the three before, a chart per skill (a
+dot per run, hover for the run), your songs and a table of every run.
+Runs saved before skills were recorded count in the songs table, not in the skills.
+
+### The list beside the highway
+
+Every note, as it is graded, is added to the top of a list on the left of
+the highway: the note and its fingering, the grade, and what explains it
+(how far off and how many mm to move, how long it took to find, wrong notes
+played on it, same bow). It scrolls, so the whole run stays there. Click a
+line to open the replay at that note, during the run or after. It is
+hidden on narrow screens, where the highway needs the room.
+
 ### Run history
 
 Past runs live in the browser's localStorage (`src/history.ts`). This is
@@ -174,12 +250,25 @@ run is saved to `recordings/`:
 detector. A red REC marker shows while a run is being recorded. Runs
 abandoned in under 5 seconds are not kept.
 
+## The note guide
+
+`guide.html` is a printable, real-size guide to the fingerboard
+(`src/guide.ts`): a cut-out with a line at every semitone of first position
+and the note each string plays there, the beginner tapes (1, high 2, 3) in
+their finger's colour, a ruler for placing tapes along the side of the
+board, and a 100 mm bar to check the printer did not scale it. The SVG is
+sized in millimetres. String length is a setting (`?len=`), since violins
+vary and smaller sizes are shorter. The 3D fingerboard in the game draws
+the same lines, tapes and note names, so what is on the screen matches what
+is on the violin.
+
 ## No hidden state
 
 The URL query holds the settings, so a link reproduces a practice session.
 Songs are files in `songs/`, and the deployed site is built from the
-repository. The only thing kept in the browser is the text of the song you
-are writing in the **Your own songs** box, so a reload does not lose it.
+repository. The browser keeps only what has no other home: the text of the
+song you are writing in the **Your own songs** box, your run history, and
+your replays.
 
 ## Out of scope for now
 

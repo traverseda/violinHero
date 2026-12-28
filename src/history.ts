@@ -2,6 +2,8 @@
 // the one piece of state the game keeps that the repository cannot rebuild:
 // it is your practice record. Export writes it to a file you own.
 
+import type { Skills } from './progress.ts'
+
 export type Run = {
   song: string
   title: string
@@ -15,6 +17,8 @@ export type Run = {
   stars: number
   bestCombo: number
   seconds: number
+  /** Skill measurements (progress.ts). Missing on runs saved before they were recorded. */
+  skills?: Skills
 }
 
 export interface Store {

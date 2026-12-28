@@ -10,6 +10,7 @@
 import * as THREE from 'three'
 import type { Session } from './session.ts'
 import { FINGER_COLORS, focusNote, restPositions } from './draw.ts'
+import { guideLines, stringXMm, boardWidthMm } from './guide.ts'
 import { STRINGS, STRING_LENGTH_MM, fingerOffsetMm, midiToName, stopFraction } from './violin.ts'
 
 const STRING_LEN = STRING_LENGTH_MM / 10
@@ -113,7 +114,11 @@ export class Hand3D {
       p.setXYZ(i, x, y, z)
     }
     board.computeVertexNormals()
-    const boardMesh = new THREE.Mesh(board, ebony)
+    // The top face (group 2 of a box) carries the note guide, the same one
+    // the printable guide page draws.
+    const guide = new THREE.MeshStandardMaterial({ map: guideTexture(), roughness: 0.45 })
+    guide.map!.anisotropy = this.renderer.capabilities.getMaxAnisotropy()
+    const boardMesh = new THREE.Mesh(board, [ebony, ebony, guide, ebony, ebony, ebony])
     boardMesh.receiveShadow = true
     this.scene.add(boardMesh)
 
@@ -131,10 +136,10 @@ export class Hand3D {
     nut.position.set(0, 0.05, -0.17)
     this.scene.add(nut)
 
-    // Beginner tapes at 1, high 2 and 3.
-    const tape = new THREE.MeshStandardMaterial({ color: '#d8d2c4', roughness: 0.9 })
-    for (const semis of [2, 4, 5]) {
-      const z = zOf(semis), hw = boardHalfWidth(z)
+    // Beginner tapes at 1, high 2 and 3, in their finger's colour as on the printed guide.
+    for (const line of guideLines().filter(l => l.tape)) {
+      const z = zOf(line.semis), hw = boardHalfWidth(z)
+      const tape = new THREE.MeshStandardMaterial({ color: FINGER_COLORS[line.finger], roughness: 0.9 })
       const t = new THREE.Mesh(new THREE.BoxGeometry(hw * 2 * 0.98, 0.02, 0.18), tape)
       t.position.set(0, 0.005, z)
       t.receiveShadow = true
@@ -354,6 +359,43 @@ function tipAt(string: number, semis: number, lift: number): { pos: THREE.Vector
   // Pressed: the string is pushed down to the board under the fingertip.
   const y = boardTop(x) + TIP_R * 0.85 + lift * 1.1
   return { pos: new THREE.Vector3(x, y, z) }
+}
+
+/**
+ * The fingerboard's top as a texture: a dashed line at every semitone that
+ * has no tape, and the note each string plays at each line. The texture's u
+ * runs across the board's width wherever you are along it (the box is
+ * stretched to the tapering board), v from the nut (top) to BOARD_LEN.
+ */
+function guideTexture() {
+  const PX = 10 // pixels per mm along the board
+  const W = 256, H = BOARD_LEN * 10 * PX
+  const c = document.createElement('canvas')
+  c.width = W
+  c.height = H
+  const g = c.getContext('2d')!
+  g.fillStyle = '#211a16'
+  g.fillRect(0, 0, W, H)
+  const u = (xMm: number, mm: number) => (xMm / boardWidthMm(mm) + 0.5) * W
+  g.textAlign = 'center'
+  for (const l of guideLines()) {
+    const y = l.mm * PX
+    if (!l.tape) {
+      g.strokeStyle = '#6b625a'
+      g.lineWidth = 3
+      g.setLineDash([10, 8])
+      g.beginPath()
+      g.moveTo(0, y)
+      g.lineTo(W, y)
+      g.stroke()
+    }
+    g.font = `${l.tape ? 700 : 400} ${l.tape ? 30 : 24}px system-ui, sans-serif`
+    g.fillStyle = l.tape ? '#e8e8e8' : '#9a9088'
+    l.notes.forEach((n, i) => g.fillText(n, u(stringXMm(i, l.mm), l.mm) + (i < 2 ? -14 : 14), y - (l.tape ? 13 : 8)))
+  }
+  const t = new THREE.CanvasTexture(c)
+  t.colorSpace = THREE.SRGBColorSpace
+  return t
 }
 
 const UP = new THREE.Vector3(0, 1, 0)

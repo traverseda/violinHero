@@ -2,7 +2,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { Session } from '../src/session.ts'
 import { parseSong } from '../src/song.ts'
-import { buildReport, starsFor } from '../src/report.ts'
+import { buildReport, noteLine, starsFor } from '../src/report.ts'
 import { compare, loadRuns, saveRun, streakDays, type Run } from '../src/history.ts'
 
 const song = parseSong('tempo: 60\nmeter: 4\n---\nB4 C#5 B4 C#5 | A4:4 |')
@@ -18,11 +18,21 @@ test('a consistently flat 1st finger becomes a millimetre tip', () => {
   assert.equal(r.tendencies[0].label, '1 on A')
   assert.ok(Math.abs(r.tendencies[0].cents + 25) < 1)
   assert.match(r.tips[0], /1 on A was 25¢ flat.*mm towards the bridge/)
-  assert.equal(r.stars, 3)
+  // Four of five notes 25 cents flat: in tolerance, but nowhere near three stars.
+  assert.ok(r.stars <= 1, String(r.stars))
+})
+
+test('open strings in tolerance but flat: few stars, and told to tune', () => {
+  const s = new Session(parseSong('tempo: 60\nmeter: 4\n---\nA4 A4 D4 D4 |'), { mode: 'wait', speed: 1, tolerance: 40, leadIn: 0, bowChanges: false })
+  for (let t = 0; t < 10 && !s.finished; t += 1 / 60) s.update(1 / 60, (s.current()?.note.midi ?? s.upcoming()?.note.midi ?? 69) - 0.18)
+  const r = buildReport(s)
+  assert.equal(r.stars, 2) // every note capped at good: in tolerance, but audibly flat
+  assert.match(r.tips[0], /18¢ flat: the violin needs tuning/)
+  assert.ok(Math.abs(s.summary().pitchError! - 18) < 1)
 })
 
 test('stars', () => {
-  assert.deepEqual([0.9, 0.7, 0.5, 0.1].map(starsFor), [3, 2, 1, 0])
+  assert.deepEqual([0.9, 0.7, 0.5, 0.1].map(q => starsFor(q)), [3, 2, 1, 0])
 })
 
 function mem() {
@@ -56,4 +66,29 @@ test('history survives junk in storage', () => {
   const store = mem()
   store.setItem('violinhero.history', '{oops')
   assert.deepEqual(loadRuns(store), [])
+})
+
+test('the wrong note played most often is named, with its fingering', () => {
+  const s = new Session(parseSong('tempo: 60\nmeter: 4\n---\nC#5 C#5 C#5 C#5 |'), { mode: 'wait', speed: 1, tolerance: 40, leadIn: 0, bowChanges: false })
+  for (let t = 0; t < 30 && !s.finished; t += 1 / 60) {
+    const c = s.current()
+    // Each note: land on C natural (low 2) for half a second first.
+    s.update(1 / 60, c ? (c.open < 0.5 ? 72 : 73) : null)
+  }
+  const r = buildReport(s)
+  const tip = r.tips.find(t => t.includes('wrong notes'))!
+  assert.match(tip, /4 wrong notes\. Most often C5 \(low 2 on A\) when the song wanted C#5 \(high 2 on A\), 4 times/)
+})
+
+test('a note line says how it went and why', () => {
+  const s = new Session(parseSong('tempo: 60\nmeter: 4\n---\nC#5:4 |'), { mode: 'wait', speed: 1, tolerance: 40, leadIn: 0, bowChanges: false })
+  for (let t = 0; t < 20 && !s.finished; t += 1 / 60) {
+    const c = s.current()
+    s.update(1 / 60, c ? (c.open < 0.5 ? 72 : 72.8) : null) // C natural first, then 20 cents flat
+  }
+  const l = noteLine(s.states[0], 'wait')
+  assert.equal(l.title, 'C#5 · high 2 on A')
+  assert.ok(l.bits.some(b => /^\d+¢ flat: \d\.\d mm to bridge$/.test(b)), l.bits.join(' | '))
+  assert.ok(l.bits.includes('played C5'), l.bits.join(' | '))
+  assert.ok(l.bits.some(b => b.startsWith('found in')))
 })

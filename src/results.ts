@@ -65,6 +65,7 @@ export function resultsHtml(session: Session, report: Report, cmp: Comparison, h
     <p class="muted">${streak > 1 ? `<b>${streak}-day practice streak.</b> ` : ''}Speed ${pct(session.opts.speed)}, tolerance ±${session.opts.tolerance}¢.</p>
     <p class="actions">
       <button class="primary" id="again">Again</button>
+      <button id="review" title="Play back your run against the song, and see every mistake">Review this run</button>
       ${report.stars < 2 && session.opts.speed > 0.45 ? '<button id="slower">Again, 10% slower</button>' : ''}
       ${report.stars === 3 && session.opts.mode === 'wait' ? '<button id="try-play">Try Play along</button>' : ''}
       ${report.stars === 3 && session.opts.tolerance > 15 ? '<button id="stricter">Again, stricter</button>' : ''}

@@ -4,7 +4,7 @@ import { Session, gradeFor, meanCents, noteFraction, wobbleCents } from '../src/
 import { parseSong } from '../src/song.ts'
 
 const song = parseSong('tempo: 60\nmeter: 4\n---\nA4 B4 C#5 D5 |') // one beat = one second
-const opts = { speed: 1, tolerance: 40, leadIn: 0 }
+const opts = { speed: 1, tolerance: 40, leadIn: 0, bowChanges: false }
 const target = (s: Session) => s.current()?.note.midi ?? null
 
 function run(s: Session, seconds: number, heard: (s: Session, t: number) => number | null, dt = 1 / 60) {
@@ -93,14 +93,39 @@ test('play along: stopping just before the end, or locking on late, costs nothin
   assert.ok(s.states.every(x => Math.abs(x.heard / x.open - 1) < 0.02))
 })
 
-test('wait mode: time to find a note is reported, not graded', () => {
-  const s = new Session(song, { ...opts, mode: 'wait' })
-  run(s, 2, () => null) // looking for the A for two seconds
-  run(s, 1.05, () => 69) // then play it cleanly
-  const a = s.states[0]
+test('wait mode: searching for a note counts against it, after a moment to react', () => {
+  const quick = new Session(song, { ...opts, mode: 'wait' })
+  run(quick, 0.25, () => null) // found within the reaction time
+  run(quick, 1.05, () => 69)
+  assert.equal(quick.states[0].grade, 'perfect')
+
+  const slow = new Session(song, { ...opts, mode: 'wait' })
+  run(slow, 2, () => null) // two seconds looking for the A
+  run(slow, 1.05, () => 69)
+  const a = slow.states[0]
   assert.ok(Math.abs(a.found! - 2) < 0.05)
-  assert.equal(a.grade, 'perfect')
-  assert.ok(noteFraction(a) > 0.95)
+  assert.ok(noteFraction(a) < 0.4, String(noteFraction(a)))
+  assert.equal(a.grade, 'ok')
+})
+
+test('wrong notes are counted by what was played, and count against the note', () => {
+  const s = new Session(song, { ...opts, mode: 'wait' })
+  run(s, 0.5, () => 70) // A#4 instead of A4
+  run(s, 0.3, () => null)
+  run(s, 0.5, () => 68) // G#4
+  run(s, 1.05, () => 69)
+  const a = s.states[0]
+  assert.deepEqual([...a.wrong], [[70, 1], [68, 1]])
+  assert.ok(Math.abs(a.wrongTime - 1) < 0.05)
+  assert.notEqual(a.grade, 'perfect')
+  assert.equal(s.summary().wrongNotes, 2)
+})
+
+test('passing through a wrong note on the way is not counted as playing it', () => {
+  const s = new Session(song, { ...opts, mode: 'wait' })
+  run(s, 0.05, () => 70) // a 50 ms slide through A#
+  run(s, 1.05, () => 69)
+  assert.equal(s.summary().wrongNotes, 0)
 })
 
 test('wait mode: wobbling off pitch mid-note costs grade', () => {
@@ -127,4 +152,68 @@ test('count-in runs before the first note', () => {
   run(s, 2, () => null)
   assert.ok(Math.abs(s.beat + 2) < 0.05)
   assert.ok(!s.waiting)
+})
+
+const twin = parseSong('tempo: 60\nmeter: 4\n---\nA4 A4 A4_ A4 |') // repeated A: the third is slurred into the fourth
+const bowed = { ...opts, bowChanges: true }
+
+test('wait mode: two notes on one pitch need a bow change between them', () => {
+  const s = new Session(twin, { ...bowed, mode: 'wait' })
+  run(s, 3, () => 69) // hold the A, never change bow
+  assert.ok(s.states[0].done)
+  assert.equal(s.beat, 1)
+  assert.ok(s.waitingForBow)
+  // Change bow: the second note starts.
+  s.update(1 / 60, 69, true)
+  run(s, 0.5, () => 69)
+  assert.ok(s.beat > 1.3)
+})
+
+test('wait mode: a change late in the previous note counts', () => {
+  const s = new Session(twin, { ...bowed, mode: 'wait' })
+  run(s, 0.6, () => 69)
+  s.update(1 / 60, 69, true) // changed at 60%
+  run(s, 1, () => 69)
+  assert.ok(s.beat > 1.3, String(s.beat))
+})
+
+test('wait mode: a slurred note needs no change', () => {
+  const s = new Session(twin, { ...bowed, mode: 'wait' })
+  let t = 0
+  // Change bow at each of the first two boundaries only.
+  run(s, 6, s => { t += 1 / 60; return 69 })
+  assert.ok(s.waitingForBow && s.beat === 1)
+  s.update(1 / 60, 69, true); run(s, 1.2, () => 69)
+  assert.ok(s.waitingForBow && Math.abs(s.beat - 2) < 1e-9)
+  s.update(1 / 60, 69, true); run(s, 2.5, () => 69) // third and fourth, slurred, in one bow
+  assert.ok(s.finished || s.beat >= 4)
+})
+
+test('play mode: no bow change costs one grade and is flagged', () => {
+  const s = new Session(twin, { ...bowed, mode: 'play' })
+  run(s, 6, () => 69)
+  const [a, b, c, d] = s.states
+  assert.equal(a.grade, 'perfect') // the first note needs no change
+  assert.ok(b.sameBow && c.sameBow)
+  assert.equal(b.grade, 'good')
+  assert.ok(!d.needsChange && !d.sameBow) // slurred
+  assert.equal(s.summary().sameBow, 2)
+})
+
+test('play mode: a change at the boundary keeps the grade', () => {
+  const s = new Session(twin, { ...bowed, mode: 'play' })
+  let last = -1
+  for (let t = 0; t < 6 && !s.finished; t += 1 / 60) {
+    const cur = s.current()
+    const change = cur !== null && cur.note.start !== last && cur.needsChange
+    if (cur) last = cur.note.start
+    s.update(1 / 60, 69, change)
+  }
+  assert.deepEqual(s.summary().counts, { perfect: 4, good: 0, ok: 0, miss: 0 })
+})
+
+test('bow changes can be turned off', () => {
+  const s = new Session(twin, { ...opts, mode: 'wait' })
+  run(s, 6, () => 69)
+  assert.ok(s.finished)
 })

@@ -36,6 +36,10 @@ Either way, the last quarter of a note is optional, so you can change bow or
 move on a little early.
 - **Listen** plays the melody and shows the fingers and bow. Nothing is scored.
 
+Each note block draws your pitch as you play it: left of centre is flat,
+right is sharp, and the pale band is the tolerance. Notes you have played
+before show a dashed line where you usually land on them.
+
 While you hold a stopped note, the 3D hand moves the playing finger to
 where your pitch says it is, and a gauge under it shows how many millimetres
 you are from the spot and which way to move. Tune first: the gauge measures
@@ -58,11 +62,31 @@ On each note block:
 | bar along the top | How much of the note you have played in tune |
 | arc on top | Slurred into the next note, in the same bow |
 
+Each new note needs a bow change (unless it is slurred): wait mode holds
+until it hears one, and the bow view flashes "bow change ✓". Untick **Bow
+changes** if it is not hearing yours.
+
 After each run you get stars, tips in words (for example "your 2 on A was
 14¢ flat: place it about 2 mm towards the bridge"), your hardest notes, and a
 comparison with your previous runs of the song, with a chart and your
 practice streak. The history stays in your browser. **Export history** saves
 it to a file.
+
+**Review this run**, or **Replays** for the last 25 runs, plays your run
+back against the song as a piano roll, with every mistake listed: wrong
+notes, notes out of tune (and how many mm to move), and time spent looking
+for a note. Click a mistake to hear it, as you played it or as the song
+wanted it.
+
+**Progress** charts your skills over time: time in tune and intonation (on
+fingered notes), timing, right notes, finding notes, steadiness and bow
+changes, each with a level and its trend. While you play, every note is added to the list beside the highway;
+click one to open the replay there.
+
+**Note guide** opens a real-size guide to print: cut it out and slide it
+under the strings, or use its ruler to put tapes on the fingerboard. Set
+your string length (nut to bridge) first. The 3D fingerboard shows the same
+lines.
 
 All songs are in first position, from open G (G3) to 4th finger on the E
 string (B5).

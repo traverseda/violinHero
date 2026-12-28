@@ -4,12 +4,12 @@
 //   bow     – the bridge seen from the player, with the bow on the right string
 // The views read the Session; only the hand and bow keep animation state.
 
-import { meanCents, noteFraction, type NoteState, type Session } from './session.ts'
+import { WRONG_NOTE, meanCents, noteFraction, type NoteState, type Session } from './session.ts'
 import type { Bow } from './song.ts'
 import type { Note } from './song.ts'
-import { STRINGS, fingeringFor, midiToName } from './violin.ts'
+import { FINGER_COLORS, STRINGS, fingeringFor, midiToName, wrongNoteHint } from './violin.ts'
 
-export const FINGER_COLORS = ['#9aa4b2', '#4cc9f0', '#80ed99', '#ffb703', '#f75c9d']
+export { FINGER_COLORS }
 const BG = '#15171d'
 const GRADE_COLORS = { perfect: '#80ed99', good: '#4cc9f0', ok: '#ffb703', miss: '#ff5d5d' }
 
@@ -40,9 +40,102 @@ export function focusNote(session: Session): { state: NoteState; sounding: boole
 
 // ---------------------------------------------------------------- highway
 
+/**
+ * Inside a note block: where your finger was, as the review shows it. Across
+ * the block is pitch against the note, flat (finger towards the scroll) on
+ * the left and sharp (towards the bridge) on the right, the pale band the
+ * tolerance. Up the block is the note's length, so the trace grows as you
+ * play it. A dashed line marks where you tended to be on this note in your
+ * last runs.
+ */
+function drawPlacement(ctx: CanvasRenderingContext2D, session: Session, s: NoteState, x: number, bw: number, top: number, bottom: number,
+  yOf: (b: number) => number, extras: HighwayExtras) {
+  const tol = session.opts.tolerance
+  const range = Math.max(TRACE_EDGE, tol * 1.25)
+  const cx = x + bw / 2, half = bw / 2 - 5
+  const X = (c: number) => cx + Math.max(-1, Math.min(1, c / range)) * half
+  const y0 = top + 3, y1 = bottom - 3
+  if (y1 - y0 < 6) return
+  ctx.fillStyle = '#ffffff30'
+  ctx.fillRect(X(-tol), y0, X(tol) - X(-tol), y1 - y0)
+  ctx.strokeStyle = '#10121655'
+  ctx.lineWidth = 1
+  ctx.beginPath()
+  ctx.moveTo(cx, y0)
+  ctx.lineTo(cx, y1)
+  ctx.stroke()
+
+  const hint = extras.hints?.get(s)
+  if (hint !== undefined && Math.abs(hint) >= 8 && !s.done) {
+    ctx.save()
+    ctx.strokeStyle = '#101216'
+    ctx.setLineDash([4, 4])
+    ctx.lineWidth = 2
+    ctx.beginPath()
+    ctx.moveTo(X(hint), y0)
+    ctx.lineTo(X(hint), y1)
+    ctx.stroke()
+    ctx.restore()
+    ctx.fillStyle = '#101216'
+    ctx.font = '10px system-ui, sans-serif'
+    ctx.textAlign = hint < 0 ? 'left' : 'right'
+    const what = s.note.fingering!.finger === 0 ? 'string was' : 'last time'
+    if (y1 - y0 > 40) ctx.fillText(`${what} ${hint < 0 ? '' : '+'}${Math.round(hint)}¢`, X(hint) + (hint < 0 ? 4 : -4), y0 + 24)
+  }
+
+  const a = extras.traces?.get(s)
+  if (!a || a.length < 4) return
+  ctx.save()
+  ctx.beginPath()
+  ctx.rect(x, top, bw, bottom - top)
+  ctx.clip()
+  ctx.lineCap = 'round'
+  for (const pass of [0, 1]) {
+    ctx.lineWidth = pass ? 3 : 6
+    for (let i = 2; i < a.length; i += 2) {
+      const c0 = a[i - 1], c1 = a[i + 1]
+      if (Number.isNaN(c0) || Number.isNaN(c1) || Math.abs(c1 - c0) > 50) continue
+      const off = Math.abs(c1)
+      ctx.strokeStyle = pass === 0 ? '#101216' : off <= tol ? '#80ed99' : off < WRONG_NOTE * 100 ? '#ffb703' : '#ff5d5d'
+      ctx.beginPath()
+      ctx.moveTo(X(c0), Math.max(y0, yOf(a[i - 2])))
+      ctx.lineTo(X(c1), Math.max(y0, yOf(a[i])))
+      ctx.stroke()
+    }
+  }
+  ctx.restore()
+}
+
 export type Flash = { text: string; detail: string; color: string; lane: number; age: number }
 
-export function drawHighway(canvas: HTMLCanvasElement, session: Session, heard: number | null, flashes: Flash[]) {
+/**
+ * What you played on each note, kept while the run goes so each block can
+ * show it: [beat, cents off the note (NaN for silence)] pairs.
+ */
+export class NoteTraces {
+  private m = new WeakMap<NoteState, number[]>()
+  push(session: Session, heard: number | null) {
+    const cur = session.current()
+    if (!cur || session.beat < 0) return
+    let a = this.m.get(cur)
+    if (!a) this.m.set(cur, (a = []))
+    a.push(session.beat, heard === null ? NaN : (heard - cur.note.midi!) * 100)
+  }
+  get(s: NoteState) {
+    return this.m.get(s)
+  }
+}
+
+export type HighwayExtras = {
+  traces?: NoteTraces
+  /** Mean cents off on each note in your earlier runs of the song. */
+  hints?: Map<NoteState, number>
+}
+
+/** Cents off beyond this are drawn at the edge of the block: a different note, not a misplaced finger. */
+const TRACE_EDGE = 60
+
+export function drawHighway(canvas: HTMLCanvasElement, session: Session, heard: number | null, flashes: Flash[], extras: HighwayExtras = {}) {
   const { ctx, w, h } = fit(canvas)
   ctx.fillStyle = BG
   ctx.fillRect(0, 0, w, h)
@@ -113,6 +206,7 @@ export function drawHighway(canvas: HTMLCanvasElement, session: Session, heard: 
       ctx.lineWidth = 3
       ctx.stroke()
     }
+    if (session.opts.mode !== 'listen') drawPlacement(ctx, session, s, x, bw, top, bottom, yOf, extras)
     // Progress bar along the top edge. Wait mode: how much of the note is
     // played (the song only moves while you are in tune). Play mode: how
     // much of it so far was in tune.
@@ -178,7 +272,15 @@ export function drawHighway(canvas: HTMLCanvasElement, session: Session, heard: 
   }
 
   // Wait mode prompts
-  if (session.opts.mode === 'wait' && session.waiting && cur) {
+  if (session.opts.mode === 'wait' && session.waitingForBow && cur) {
+    ctx.textAlign = 'center'
+    ctx.fillStyle = '#ffb703'
+    ctx.font = 'bold 22px system-ui, sans-serif'
+    ctx.fillText(`Change bow: ${cur.note.bow === 'down' ? 'down ⊓' : 'up V'} for ${midiToName(cur.note.midi!)}`, w / 2, 40)
+    ctx.font = '13px system-ui, sans-serif'
+    ctx.fillStyle = '#c9c2b4'
+    ctx.fillText('Each new note is a new stroke. Untick "Bow changes" if it is not hearing yours.', w / 2, 60)
+  } else if (session.opts.mode === 'wait' && session.waiting && cur) {
     const f = cur.note.fingering!
     const where = f.finger === 0 ? `open ${STRINGS[f.string].name}` : `${f.label} on ${STRINGS[f.string].name}`
     ctx.textAlign = 'center'
@@ -187,7 +289,12 @@ export function drawHighway(canvas: HTMLCanvasElement, session: Session, heard: 
     ctx.fillText(cur.found === null ? `Play ${midiToName(cur.note.midi!)} · ${where}` : 'Keep it in tune to move on', w / 2, 40)
     ctx.font = '13px system-ui, sans-serif'
     ctx.fillStyle = '#c9c2b4'
-    ctx.fillText(cur.found === null ? 'The song waits for you' : 'The song only moves while the note is in tune', w / 2, 60)
+    const off = heard === null ? 0 : heard - cur.note.midi!
+    if (heard !== null && Math.abs(off) >= WRONG_NOTE) {
+      // A different note: say which, in the terms you would find it by.
+      ctx.fillStyle = '#ff8a8a'
+      ctx.fillText(wrongNoteHint(heard, cur.note.fingering!), w / 2, 60)
+    } else ctx.fillText(cur.found === null ? 'The song waits for you' : 'The song only moves while the note is in tune', w / 2, 60)
   }
 
   // Song progress along the top
@@ -226,7 +333,8 @@ export function flashFor(s: NoteState): Flash {
   const g = s.grade!
   const c = meanCents(s)
   // Say why, when the note leaned one way: that is the thing to fix next time.
-  const detail = c === null ? (g === 'miss' ? 'not heard' : '') : Math.abs(c) >= 8 ? `${Math.abs(Math.round(c))}¢ ${c < 0 ? 'flat' : 'sharp'}` : 'in tune'
+  let detail = c === null ? (g === 'miss' ? 'not heard' : '') : Math.abs(c) >= 8 ? `${Math.abs(Math.round(c))}¢ ${c < 0 ? 'flat' : 'sharp'}` : 'in tune'
+  if (s.sameBow) detail = 'same bow' + (detail && detail !== 'in tune' ? ' · ' + detail : '')
   return { text: g === 'ok' ? 'OK' : g[0].toUpperCase() + g.slice(1), detail, color: GRADE_COLORS[g], lane: s.note.fingering!.string, age: 0 }
 }
 
@@ -326,6 +434,8 @@ export function restPositions(session: Session, upTo: Note | null): number[] {
 export class BowView {
   private angle = 0
   private pos = 0.15
+  private heard = 0
+  private heardAge = Infinity
 
   draw(canvas: HTMLCanvasElement, session: Session, dt: number) {
     const { ctx, w, h } = fit(canvas)
@@ -458,5 +568,17 @@ export class BowView {
     ctx.fillStyle = '#5a6170'
     ctx.font = '11px system-ui, sans-serif'
     ctx.fillText('seen from your chin · bow in your right hand', w - 8, 16)
+
+    // A tick when a bow change is heard, so you can see the game hears yours.
+    if (session.bowChangesHeard > this.heard) this.heardAge = 0
+    this.heard = session.bowChangesHeard
+    this.heardAge += dt
+    if (session.opts.bowChanges !== false && this.heardAge < 0.8) {
+      ctx.globalAlpha = 1 - this.heardAge / 0.8
+      ctx.fillStyle = '#80ed99'
+      ctx.font = 'bold 14px system-ui, sans-serif'
+      ctx.fillText('bow change ✓', w - 8, 34)
+      ctx.globalAlpha = 1
+    }
   }
 }

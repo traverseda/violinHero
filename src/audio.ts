@@ -1,6 +1,8 @@
 // Microphone input and a small synth for the reference melody and the click.
 
 import { midiToFreq } from './violin.ts'
+import { BowChangeDetector } from './bowchange.ts'
+import { startTap } from './recorder.ts'
 
 export class Mic {
   readonly ctx: AudioContext
@@ -9,6 +11,10 @@ export class Mic {
   readonly buf: Float32Array<ArrayBuffer>
   /** The microphone as an audio node, for the recorder to tap. */
   readonly source: MediaStreamAudioSourceNode
+  /** After the high-pass: what the pitch detector and the bow-change detector hear. */
+  readonly filtered: BiquadFilterNode
+  private bowChanges = 0
+  private stopBows: (() => void) | null = null
 
   private constructor(ctx: AudioContext, stream: MediaStream) {
     this.ctx = ctx
@@ -26,6 +32,21 @@ export class Mic {
     hp.frequency.value = 80
     hp.Q.value = Math.SQRT1_2
     this.source.connect(hp).connect(this.analyser)
+    this.filtered = hp
+  }
+
+  /** Start listening for bow changes (bowchange.ts). Count them with takeBowChanges(). */
+  async listenForBowChanges() {
+    if (this.stopBows) return
+    const det = new BowChangeDetector(this.ctx.sampleRate)
+    this.stopBows = await startTap(this.ctx, this.filtered, x => { this.bowChanges += det.push(x).length })
+  }
+
+  /** Bow changes heard since the last call. */
+  takeBowChanges() {
+    const n = this.bowChanges
+    this.bowChanges = 0
+    return n
   }
 
   /**
@@ -121,3 +142,34 @@ export class Synth {
     osc.stop(t + 0.06)
   }
 }
+
+/** One continuous tone whose pitch can follow a line: the replay's playback and the guide tone. */
+export class Tone {
+  private osc: OscillatorNode
+  private gain: GainNode
+  private ctx: AudioContext
+  constructor(ctx: AudioContext, level: number, type: OscillatorType) {
+    this.ctx = ctx
+    this.osc = ctx.createOscillator()
+    this.osc.type = type
+    const filter = ctx.createBiquadFilter()
+    filter.type = 'lowpass'
+    filter.frequency.value = 2200
+    this.gain = ctx.createGain()
+    this.gain.gain.value = 0
+    const out = ctx.createGain()
+    out.gain.value = level
+    this.osc.connect(filter).connect(this.gain).connect(out).connect(ctx.destination)
+    this.osc.start()
+  }
+  set(freq: number | null) {
+    const t = this.ctx.currentTime
+    if (freq) this.osc.frequency.setTargetAtTime(freq, t, 0.01)
+    this.gain.gain.setTargetAtTime(freq ? 1 : 0, t, 0.02)
+  }
+  stop() {
+    this.gain.gain.setTargetAtTime(0, this.ctx.currentTime, 0.02)
+    this.osc.stop(this.ctx.currentTime + 0.2)
+  }
+}
+

@@ -41,5 +41,10 @@ export default defineConfig({
   base: process.env.VITE_BASE_PATH || '/',
   plugins: [recordings()],
   // three.js is most of the bundle; one ~600 kB file is fine for a single-page game.
-  build: { target: 'es2022', chunkSizeWarningLimit: 800 },
+  build: {
+    target: 'es2022',
+    chunkSizeWarningLimit: 800,
+    // The printable note guide is its own page.
+    rollupOptions: { input: { main: 'index.html', guide: 'guide.html' } },
+  },
 })

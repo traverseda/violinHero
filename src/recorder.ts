@@ -13,36 +13,47 @@ class Tap extends AudioWorkletProcessor {
 registerProcessor('violinhero-tap', Tap)
 `
 
+/** Call `onBlock` with every block of samples from `source` (128 at a time). Returns a function that stops it. */
+export async function startTap(ctx: AudioContext, source: AudioNode, onBlock: (x: Float32Array) => void) {
+  const url = URL.createObjectURL(new Blob([WORKLET], { type: 'text/javascript' }))
+  try {
+    await ctx.audioWorklet.addModule(url)
+  } catch {
+    // Already registered.
+  } finally {
+    URL.revokeObjectURL(url)
+  }
+  const node = new AudioWorkletNode(ctx, 'violinhero-tap')
+  node.port.onmessage = e => onBlock(e.data as Float32Array)
+  source.connect(node)
+  // A worklet only runs while connected towards the output; send it there silently.
+  const sink = ctx.createGain()
+  sink.gain.value = 0
+  node.connect(sink).connect(ctx.destination)
+  return () => {
+    node.port.onmessage = null
+    node.disconnect()
+    sink.disconnect()
+  }
+}
+
 export class Recorder {
   private chunks: Float32Array[] = []
-  private node: AudioWorkletNode
-  private sink: GainNode
+  private stopTap: () => void
   readonly sampleRate: number
   /** AudioContext time of the first sample. */
   readonly startTime: number
 
-  private constructor(ctx: AudioContext, source: AudioNode, node: AudioWorkletNode) {
-    this.node = node
+  private constructor(ctx: AudioContext, chunks: Float32Array[], stop: () => void) {
+    this.chunks = chunks
+    this.stopTap = stop
     this.sampleRate = ctx.sampleRate
     this.startTime = ctx.currentTime
-    node.port.onmessage = e => this.chunks.push(e.data as Float32Array)
-    source.connect(node)
-    // A worklet only runs while connected towards the output; send it there silently.
-    this.sink = ctx.createGain()
-    this.sink.gain.value = 0
-    node.connect(this.sink).connect(ctx.destination)
   }
 
   static async start(ctx: AudioContext, source: AudioNode) {
-    const url = URL.createObjectURL(new Blob([WORKLET], { type: 'text/javascript' }))
-    try {
-      await ctx.audioWorklet.addModule(url)
-    } catch {
-      // Already registered by an earlier recording.
-    } finally {
-      URL.revokeObjectURL(url)
-    }
-    return new Recorder(ctx, source, new AudioWorkletNode(ctx, 'violinhero-tap'))
+    const chunks: Float32Array[] = []
+    return new Recorder(ctx, chunks, await startTap(ctx, source, x => chunks.push(x)))
   }
 
   get seconds() {
@@ -50,9 +61,7 @@ export class Recorder {
   }
 
   stop(): Blob {
-    this.node.port.onmessage = null
-    this.node.disconnect()
-    this.sink.disconnect()
+    this.stopTap()
     return encodeWav(this.chunks, this.sampleRate)
   }
 }

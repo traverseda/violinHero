@@ -8,6 +8,9 @@ export const STRINGS = [
   { name: 'E', midi: 76 },
 ] as const
 
+/** Open string, then fingers 1–4: the same colours everywhere, on screen and on the printed guide. */
+export const FINGER_COLORS = ['#9aa4b2', '#4cc9f0', '#80ed99', '#ffb703', '#f75c9d']
+
 /** Lowest and highest notes reachable in first position (open G to 4th finger on E). */
 export const LOWEST = 55
 export const HIGHEST = 83
@@ -83,6 +86,12 @@ export function fingeringFor(midi: number, finger?: number): Fingering | null {
   return null
 }
 
+/** How a teacher would say where a note is played: "open A", "high 2 on D". Empty outside first position. */
+export function fingeringName(midi: number): string {
+  const f = fingeringFor(Math.round(midi))
+  return f ? (f.finger === 0 ? `open ${STRINGS[f.string].name}` : `${f.label} on ${STRINGS[f.string].name}`) : ''
+}
+
 /**
  * Where a stopped note sits along the string, as a fraction of the string
  * length measured from the nut. Each semitone shortens the sounding length
@@ -104,4 +113,21 @@ export const STRING_LENGTH_MM = 325
  */
 export function fingerOffsetMm(actualSemis: number, targetSemis: number, stringMm = STRING_LENGTH_MM): number {
   return (stopFraction(actualSemis) - stopFraction(targetSemis)) * stringMm
+}
+
+/**
+ * What to say when you are on a different note. On another string, that is
+ * the bow arm's job: the G string is played with the arm highest, the E
+ * lowest. On the right string, it is the finger.
+ */
+export function wrongNoteHint(heard: number, want: Fingering) {
+  const name = `${midiToName(heard)}${fingeringName(heard) ? ` (${fingeringName(heard)})` : ''}`
+  const played = fingeringFor(Math.round(heard))
+  // An open string ringing, or a note that is only on another string.
+  if (played && played.string !== want.string && (played.finger === 0 || want.finger === 0)) {
+    const to = STRINGS[want.string].name
+    return `That is the ${STRINGS[played.string].name} string: ${played.string > want.string ? 'raise' : 'lower'} your bow arm to the ${to}`
+  }
+  const off = heard - (STRINGS[want.string].midi + want.semis)
+  return `You are playing ${name}, ${Math.abs(off) < 1.5 ? (off < 0 ? 'a little low' : 'a little high') : off < 0 ? 'too low' : 'too high'}`
 }

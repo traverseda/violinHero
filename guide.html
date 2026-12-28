@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Violin Hero · note guide</title>
+  <link rel="icon" href="/icon.svg">
+  <style>
+    body { font-family: system-ui, sans-serif; margin: 0; background: #e9e9e9; color: #111; }
+    .controls { max-width: 190mm; margin: 0 auto; padding: 1rem; }
+    .controls h1 { font-size: 1.3rem; margin: 0 0 0.5rem; }
+    .controls p { margin: 0.4rem 0; line-height: 1.4; }
+    .controls input { width: 5em; font: inherit; }
+    .controls button { font: inherit; padding: 0.35rem 0.8rem; }
+    .sheet { background: #fff; width: 190mm; margin: 0 auto 2rem; padding: 0; box-shadow: 0 1px 6px #0003; }
+    .sheet svg { display: block; }
+    @page { size: A4 portrait; margin: 10mm; }
+    @media print {
+      body { background: #fff; }
+      .controls { display: none; }
+      .sheet { box-shadow: none; margin: 0; }
+    }
+  </style>
+</head>
+<body>
+  <div class="controls">
+    <h1>Note guide for the fingerboard</h1>
+    <p>Every note in first position, at real size. Print it at <b>100% / actual size</b> and check the
+      100 mm bar with a ruler. Then either cut out the guide and slide it under the strings, nut end against
+      the nut, or cut out the ruler, lay it along the side of the fingerboard and put a thin strip of tape
+      across the board at each coloured mark.</p>
+    <p>The game's 3D fingerboard shows the same lines and tapes.</p>
+    <p><label>String length, nut to bridge: <input id="len" type="number" min="200" max="360" step="1"> mm</label>
+      <span class="hint">(a full-size violin is about 325–330 mm; measure yours)</span></p>
+    <p><button id="print">Print</button> <a href="./">Back to the game</a></p>
+  </div>
+  <div class="sheet" id="sheet"></div>
+  <script type="module" src="/src/guidePage.ts"></script>
+</body>
+</html>

@@ -3,16 +3,20 @@
 // reproduces what you were practising and reloading never loses it.
 
 import { Mic, Synth } from './audio.ts'
-import { BowView, drawHighway, flashFor, type Flash } from './draw.ts'
+import { BowView, NoteTraces, drawHighway, flashFor, type Flash } from './draw.ts'
 import { Hand3D } from './hand3d.ts'
 import { TunerView } from './tunerView.ts'
 import { CaptureView } from './capture.ts'
 import { RunLog } from './runlog.ts'
-import { buildReport } from './report.ts'
+import { buildReport, noteLine } from './report.ts'
+import { progress, skillsOf } from './progress.ts'
+import { progressHtml } from './progressView.ts'
 import { compare, loadRuns, saveRun, streakDays, type Run } from './history.ts'
 import { resultsHtml } from './results.ts'
+import { ReplayRecorder, loadReplays, saveReplay, tendencies, type Replay } from './replay.ts'
+import { ReplayView, replayListHtml } from './replayView.ts'
 import { PitchSmoother, detectPitch } from './pitch.ts'
-import { Session, type Mode } from './session.ts'
+import { Session, type Mode, type NoteState } from './session.ts'
 import { SongError, parseSong, type Song } from './song.ts'
 import { freqToMidi, midiToName } from './violin.ts'
 
@@ -42,12 +46,15 @@ const ui = {
   tol: $<HTMLInputElement>('tol'),
   click: $<HTMLInputElement>('click'),
   demo: $<HTMLInputElement>('demo'),
+  bows: $<HTMLInputElement>('bows'),
   start: $<HTMLButtonElement>('start'),
   restart: $<HTMLButtonElement>('restart'),
   tunerBtn: $<HTMLButtonElement>('tuner-open'),
   a4: $<HTMLInputElement>('a4'),
   rec: $<HTMLInputElement>('rec'),
   overlay: $('overlay'),
+  replayPanel: $('replay-panel'),
+  playlog: $<HTMLOListElement>('playlog'),
   highway: $<HTMLCanvasElement>('highway'),
   hand: $<HTMLCanvasElement>('hand'),
   bow: $<HTMLCanvasElement>('bow'),
@@ -74,6 +81,7 @@ function readUrl() {
   if (q.get('tol')) ui.tol.value = q.get('tol')!
   ui.click.checked = q.get('click') === '1'
   ui.demo.checked = q.get('demo') === '1'
+  ui.bows.checked = q.get('bows') !== '0'
   if (q.get('a4')) ui.a4.value = q.get('a4')!
   // Recording runs is on by default on the dev server, which is the only place it can save to.
   ui.rec.checked = import.meta.env.DEV && q.get('rec') !== '0'
@@ -83,6 +91,7 @@ function writeUrl() {
   const q = new URLSearchParams({ song: ui.song.value, mode: ui.mode.value, speed: ui.speed.value, tol: ui.tol.value })
   if (ui.click.checked) q.set('click', '1')
   if (ui.demo.checked) q.set('demo', '1')
+  if (!ui.bows.checked) q.set('bows', '0')
   if (a4() !== 440) q.set('a4', String(a4()))
   if (import.meta.env.DEV && !ui.rec.checked) q.set('rec', '0')
   history.replaceState(null, '', '?' + q)
@@ -110,6 +119,14 @@ function a4() {
   return v >= 400 && v <= 480 ? v : 440
 }
 let runLog: RunLog | null = null
+/** Pitch against the song for every run, kept for the replay. */
+let replayRec: ReplayRecorder | null = null
+let replayView: ReplayView | null = null
+/** What you played on each note this run, and how you played them in earlier runs. */
+let traces = new NoteTraces()
+/** The finished run's replay, for the list beside the highway. */
+let lastReplay: Replay | null = null
+let hints = new Map<NoteState, number>()
 
 /** Save the run being recorded, if any. Short abandoned runs are not worth keeping. */
 function endRunLog(finished: boolean) {
@@ -131,9 +148,19 @@ function newSession() {
     speed: Number(ui.speed.value),
     tolerance: Number(ui.tol.value),
     leadIn: song.meter,
+    bowChanges: ui.bows.checked,
   })
+  demoNote = null
   running = false
   flashes = []
+  replayRec = new ReplayRecorder(session)
+  lastReplay = null
+  traces = new NoteTraces()
+  ui.playlog.replaceChildren()
+  $('playlog-count').textContent = ''
+  const sounding = session.states.filter(s => s.note.midi !== null)
+  const lean = tendencies(loadReplays(localStorage), song.id, sounding.map(s => s.note.midi!))
+  hints = new Map(sounding.flatMap((s, i) => (lean[i] === null ? [] : [[s, lean[i]!] as const])))
   ui.start.textContent = 'Start'
   showIntro()
   updateStats()
@@ -145,6 +172,7 @@ async function ensureAudio(needMic: boolean) {
   synth ??= new Synth(audio)
   synth.a4 = a4()
   if (needMic && !mic) mic = await Mic.open(audio)
+  if (mic) await mic.listenForBowChanges()
 }
 
 async function start() {
@@ -252,11 +280,15 @@ function showResults() {
     song: session.song.id, title: session.song.title, mode: session.opts.mode,
     speed: session.opts.speed, tolerance: session.opts.tolerance, date: new Date().toISOString(),
     score: sum.score, accuracy: report.accuracy, stars: report.stars, bestCombo: sum.bestCombo, seconds: sum.elapsed,
+    skills: skillsOf(session, report),
   }
   // The demo is not you playing: show its result, but keep it out of your history.
   const earlier = loadRuns(localStorage)
   const cmp = compare(earlier, run)
   const history = ui.demo.checked ? earlier : saveRun(localStorage, run)
+  const replay = replayRec?.finish(run.date) ?? null
+  lastReplay = replay
+  if (replay && replay.target.length && !ui.demo.checked) saveReplay(localStorage, replay)
   ui.overlay.innerHTML = `<div class="card wide">${resultsHtml(session, report, cmp, history, streakDays(history))}
     ${ui.demo.checked ? '<p class="muted">Demo run: not saved to your history.</p>' : ''}</div>`
   const again = (change: () => void) => () => { change(); writeUrl(); newSession(); start() }
@@ -264,12 +296,76 @@ function showResults() {
   document.getElementById('slower')?.addEventListener('click', again(() => { ui.speed.value = String(Math.max(0.4, Number(ui.speed.value) - 0.1)) }))
   document.getElementById('try-play')?.addEventListener('click', again(() => { ui.mode.value = 'play' }))
   document.getElementById('stricter')?.addEventListener('click', again(() => { ui.tol.value = String(Math.max(15, Number(ui.tol.value) - 10)) }))
+  document.getElementById('review')?.addEventListener('click', () => replay && openReplay(replay))
   $('export-history').onclick = () => {
     const a = document.createElement('a')
     a.href = URL.createObjectURL(new Blob([JSON.stringify(loadRuns(localStorage), null, 1)], { type: 'application/json' }))
     a.download = 'violinhero-history.json'
     a.click()
   }
+}
+
+// ------------------------------------------------------------ replays
+
+function openReplay(replay: Replay, fromList = false, note?: number) {
+  if (running) pause()
+  replayView?.destroy()
+  ui.replayPanel.hidden = false
+  replayView = new ReplayView(ui.replayPanel, replay, {
+    note,
+    ctx: () => (audio ??= new AudioContext()),
+    a4: a4(),
+    close: closeReplay,
+    list: fromList || loadReplays(localStorage).length > 1 ? openReplayList : undefined,
+  })
+}
+
+function openReplayList() {
+  if (running) pause()
+  replayView?.destroy()
+  replayView = null
+  const replays = loadReplays(localStorage)
+  ui.replayPanel.hidden = false
+  ui.replayPanel.innerHTML = replayListHtml(replays)
+  ui.replayPanel.querySelector<HTMLElement>('.rp-close')!.onclick = closeReplay
+  ui.replayPanel.querySelectorAll<HTMLElement>('.replay-list li').forEach(li => {
+    li.onclick = () => openReplay(replays[Number(li.dataset.i)], true)
+  })
+}
+
+function openProgress() {
+  if (running) pause()
+  replayView?.destroy()
+  replayView = null
+  const runs = loadRuns(localStorage)
+  ui.replayPanel.hidden = false
+  ui.replayPanel.innerHTML = progressHtml(progress(runs), streakDays(runs))
+  ui.replayPanel.querySelector<HTMLElement>('.rp-close')!.onclick = closeReplay
+  const rp = ui.replayPanel.querySelector<HTMLElement>('.rp-replays')
+  if (rp) rp.onclick = openReplayList
+}
+
+/** A line in the list beside the highway for a note just graded. Click it to see that note in the replay. */
+function logNote(s: NoteState) {
+  const line = noteLine(s, session.opts.mode)
+  const index = session.states.filter(x => x.note.midi !== null).indexOf(s)
+  const li = document.createElement('li')
+  li.className = 'g-' + line.grade
+  li.innerHTML = `<b>${escape(line.title)}</b> <span class="grade">${line.grade}</span><br><small>${line.bits.map(escape).join(' · ')}</small>`
+  li.title = 'Open the replay at this note'
+  li.onclick = () => {
+    const r = lastReplay ?? replayRec?.finish()
+    if (r && r.target.length) openReplay(r, false, index)
+  }
+  ui.playlog.prepend(li)
+  $('playlog-count').textContent = String(ui.playlog.children.length)
+}
+
+function closeReplay() {
+  replayView?.destroy()
+  replayView = null
+  ui.replayPanel.hidden = true
+  ui.replayPanel.replaceChildren()
 }
 
 function updateStats() {
@@ -300,6 +396,9 @@ function updateTuner(heard: number | null, freq: number | null) {
 // ------------------------------------------------------------ main loop
 
 let last = performance.now()
+/** Demo: the note it was last playing, to change bow when it moves on. */
+let demoNote: unknown = null
+
 function frame(now: number) {
   const dt = Math.min(0.1, (now - last) / 1000)
   last = now
@@ -308,10 +407,16 @@ function frame(now: number) {
   let freq: number | null = null
   let pitch: ReturnType<typeof detectPitch> = null
   let level = 0
+  let bowChange = false
   if (ui.demo.checked && running) {
-    // Demo: play the note under the line, slightly out of tune, like a person.
-    const target = session.current()?.note.midi ?? (session.waiting ? session.upcoming()?.note.midi : null)
+    // Demo: play the note under the line, slightly out of tune, like a person, changing bow for each new stroke.
+    const cur = session.current()
+    const target = cur?.note.midi ?? (session.waiting ? session.upcoming()?.note.midi : null)
     heard = target == null ? null : target + Math.sin(now / 300) * 0.12
+    if (cur && cur !== demoNote) {
+      bowChange = cur.needsChange
+      demoNote = cur
+    }
   } else if (mic) {
     const buf = mic.read()
     const p = detectPitch(buf, mic.ctx.sampleRate)
@@ -320,13 +425,21 @@ function frame(now: number) {
     freq = p?.freq ?? null
     heard = smoother.push(p ? freqToMidi(p.freq, a4()) : null)
     if (capture.open) capture.update(p?.rms ?? rmsOf(buf), p, heard)
+    bowChange = mic.takeBowChanges() > 0
   }
 
   if (running) {
     const before = session.beat
-    const graded = session.update(dt, session.opts.mode === 'listen' ? null : heard)
+    const graded = session.update(dt, session.opts.mode === 'listen' ? null : heard, bowChange)
     runLog?.frame(level, pitch, heard, session)
-    for (const s of graded) flashes.push(flashFor(s))
+    if (session.opts.mode !== 'listen') {
+      replayRec?.push(dt, heard, session)
+      traces.push(session, heard)
+    }
+    for (const s of graded) {
+      flashes.push(flashFor(s))
+      logNote(s)
+    }
     // Clicks on beat boundaries crossed in this step.
     if (synth && Math.floor(session.beat) > Math.floor(before) && (before < 0 || ui.click.checked))
       synth.click(Math.floor(session.beat) % session.song.meter === 0)
@@ -346,7 +459,7 @@ function frame(now: number) {
 
   if (tuner.open) tuner.update(dt, heard, freq)
   updateTuner(heard, freq)
-  drawHighway(ui.highway, session, heard, flashes)
+  drawHighway(ui.highway, session, heard, flashes, { traces, hints })
   hand.draw(session, dt, session.opts.mode === 'listen' ? null : heard, tuner.tuner.measured)
   bow.draw(ui.bow, session, dt)
   requestAnimationFrame(frame)
@@ -394,11 +507,13 @@ fillSongList()
 readUrl()
 writeUrl()
 newSession()
-for (const el of [ui.song, ui.mode, ui.speed, ui.tol]) el.addEventListener('input', () => { writeUrl(); newSession() })
+for (const el of [ui.song, ui.mode, ui.speed, ui.tol, ui.bows]) el.addEventListener('input', () => { writeUrl(); newSession() })
 for (const el of [ui.click, ui.demo]) el.addEventListener('input', writeUrl)
 ui.rec.addEventListener('input', () => { writeUrl(); if (!ui.rec.checked) endRunLog(false) })
 if (!import.meta.env.DEV) $('rec-label').hidden = true
-ui.start.onclick = () => { if (capture.open) return; closeTuner(); running ? pause() : start() }
+$('replays-open').onclick = openReplayList
+$('progress-open').onclick = openProgress
+ui.start.onclick = () => { if (capture.open || !ui.replayPanel.hidden) return; closeTuner(); running ? pause() : start() }
 ui.tunerBtn.onclick = () => (tuner.open ? closeTuner() : openTuner())
 $('tuner-close').onclick = closeTuner
 $('capture-open').onclick = openCapture
@@ -406,6 +521,7 @@ ui.a4.addEventListener('input', () => { if (synth) synth.a4 = a4(); tuner.silenc
 ui.restart.onclick = () => { newSession(); start() }
 addEventListener('keydown', e => {
   if (capture.open) return // keys would interrupt a recording
+  if (!ui.replayPanel.hidden) { if (e.code === 'Escape') closeReplay(); return }
   if (e.target instanceof HTMLTextAreaElement || e.target instanceof HTMLInputElement && e.target.type !== 'range') return
   if (e.code === 'Space') { e.preventDefault(); closeTuner(); running ? pause() : start() }
   if (e.code === 'KeyR') { closeTuner(); newSession(); start() }

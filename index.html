@@ -24,17 +24,25 @@
     <label>Tolerance <input id="tol" type="range" min="15" max="80" step="5" value="40"> <output id="tol-out">±40¢</output></label>
     <label title="Click on every beat, not just the count-in"><input id="click" type="checkbox"> Metronome</label>
     <label title="The computer plays perfectly, to try the game without a violin"><input id="demo" type="checkbox"> Demo</label>
+    <label title="Each new note needs a bow change, heard as a short dip in loudness. Notes slurred together (_) do not. Untick if it misses your bow changes."><input id="bows" type="checkbox" checked> Bow changes</label>
     <label id="rec-label" title="Save each run's microphone audio (FLAC) and a log to recordings/, for checking the feedback against real playing. Dev server only."><input id="rec" type="checkbox"> Record runs <span id="rec-dot" class="rec-dot" hidden>● REC</span></label>
     <span class="buttons">
       <button id="start" class="primary">Start</button>
       <button id="restart">Restart</button>
       <button id="tuner-open" title="Tune your strings (T)">Tuner</button>
+      <button id="progress-open" title="Your skills and scores over time">Progress</button>
+      <button id="replays-open" title="Play back your recent runs against the song">Replays</button>
+      <a class="button" href="guide.html" target="_blank" title="A real-size guide to print and put on your fingerboard">Note guide</a>
       <button id="capture-open" title="Record test exercises on a real violin, for tuning the detector">Capture</button>
     </span>
   </header>
 
   <main>
     <section class="highway-wrap">
+      <div class="playlog" title="Every note of this run, newest first. Click one to see it in the replay.">
+        <h4>This run <span id="playlog-count" class="muted"></span></h4>
+        <ol id="playlog"></ol>
+      </div>
       <canvas id="highway"></canvas>
       <div id="overlay" class="overlay"></div>
       <div id="capture-panel" class="tuner-panel capture-panel" hidden>
@@ -49,6 +57,7 @@
           <p class="tuner-row"><button class="cap-cancel">Cancel</button><button class="cap-next primary">Start recording</button></p>
         </div>
       </div>
+      <div id="replay-panel" class="tuner-panel replay-panel" hidden></div>
       <div id="tuner-panel" class="tuner-panel" hidden>
         <div class="card">
           <h2>Tuner</h2>
