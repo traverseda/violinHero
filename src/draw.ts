@@ -202,7 +202,8 @@ export function drawHighway(canvas: HTMLCanvasElement, session: Session, heard: 
     roundRect(ctx, x, top + 2, bw, Math.max(8, bottom - top - 4), 8)
     ctx.fill()
     if (active) {
-      ctx.strokeStyle = session.matching ? '#ffffff' : '#ff5d5d'
+      // White: counting. Amber: in tune, waiting to hear the bow change. Red: out of tune.
+      ctx.strokeStyle = session.matching ? '#ffffff' : session.waitingForBow && session.isMatch(n, heard) ? '#ffb703' : '#ff5d5d'
       ctx.lineWidth = 3
       ctx.stroke()
     }
@@ -262,7 +263,8 @@ export function drawHighway(canvas: HTMLCanvasElement, session: Session, heard: 
   }
 
   // While the active note sounds and you are near it but not in tune, say which way to go.
-  if (cur && heard !== null && !session.matching && Math.abs(heard - cur.note.midi!) < 1.5) {
+  // Only when the pitch itself is out: the song can also hold for a bow change while you are in tune.
+  if (cur && heard !== null && !session.isMatch(cur.note, heard) && Math.abs(heard - cur.note.midi!) < 1.5) {
     const cents = Math.round((heard - cur.note.midi!) * 100)
     const x = laneX(cur.note.fingering!.string) + laneW / 2
     ctx.fillStyle = '#ff8a8a'
@@ -279,7 +281,7 @@ export function drawHighway(canvas: HTMLCanvasElement, session: Session, heard: 
     ctx.fillText(`Change bow: ${cur.note.bow === 'down' ? 'down ⊓' : 'up V'} for ${midiToName(cur.note.midi!)}`, w / 2, 40)
     ctx.font = '13px system-ui, sans-serif'
     ctx.fillStyle = '#c9c2b4'
-    ctx.fillText('Each new note is a new stroke. Untick "Bow changes" if it is not hearing yours.', w / 2, 60)
+    ctx.fillText('Each new note is a new stroke. If it misses your change, it moves on in a moment, marked "same bow".', w / 2, 60)
   } else if (session.opts.mode === 'wait' && session.waiting && cur) {
     const f = cur.note.fingering!
     const where = f.finger === 0 ? `open ${STRINGS[f.string].name}` : `${f.label} on ${STRINGS[f.string].name}`

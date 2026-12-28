@@ -12,8 +12,11 @@
   and 3 (D and A major). Some teachers also tape low 2 or 4.
 - The game assumes a 325 mm string for its millimetre advice; the note
   guide lets you set yours. Should the game take the same setting?
-- Bow-change gate: in wait mode a missed bow change holds the song. Check
-  live whether it hears yours reliably, or keep it off by default.
+- Bow-change detection hears about 4 in 7 changes between repeated notes
+  (13 dB threshold, from one recording). Wait mode now moves on after 0.6 s
+  in tune, marking "same bow", so a miss costs a grade, not a hold. If that
+  grade loss feels unfair, it is worth trying the stroke's pitch wobble or
+  spectrum at the change as a second cue.
 
 - Pitch detection has been checked against one real recording (open strings
   plucked, a finger slide). It still needs checking on sustained bowing and

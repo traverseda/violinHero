@@ -3,7 +3,13 @@
 // bow have no such dip, even when the pitch changes. In the first real
 // recording (December 2026, a beginner), the clear bow changes dipped 25 to
 // 36 dB, while scratches and pressure changes within a stroke dipped 12 to
-// 17 dB. A dip of DIP_DB below the level of the last REF_MS, followed by a
+// 17 dB. But in a song, changing bow between repeated notes without
+// stopping dipped only 15 to 18 dB, and some changes barely dipped at all.
+// Missing a change holds the song in wait mode, while hearing a scratch as
+// a change only lets a note through, so the threshold leans towards hearing
+// them (13 dB: 4 of 7 such changes, still nothing in silence), and the game
+// never relies on it alone (BOW_PATIENCE in session.ts).
+// A dip of DIP_DB below the level of the last REF_MS, followed by a
 // recovery of RECOVER_DB, counts as a change. Stopping and starting again
 // counts too, since that is also a new stroke. The level must have been
 // sustained (its median above FLOOR_DB), so a click in a silent room is not
@@ -12,7 +18,7 @@
 
 export const HOP_MS = 5
 export const REF_MS = 250
-export const DIP_DB = 18
+export const DIP_DB = 13
 export const RECOVER_DB = 6
 /** Below this, there is no bowed sound to dip from (about the silence gate). */
 export const FLOOR_DB = -52
@@ -31,7 +37,10 @@ export class BowChangeDetector {
   /** Depth in dB of each event returned, for analysis. */
   depths: number[] = []
 
-  constructor(sampleRate: number) {
+  private dipDb: number
+
+  constructor(sampleRate: number, dipDb = DIP_DB) {
+    this.dipDb = dipDb
     this.sampleRate = sampleRate
     this.hop = Math.round((sampleRate * HOP_MS) / 1000)
     this.windowSize = Math.round(REF_MS / HOP_MS)
@@ -67,7 +76,7 @@ export class BowChangeDetector {
           this.dip = null
           this.window = [] // measure the next dip from the new stroke's level
         }
-      } else if (sustained && db < ref - DIP_DB) {
+      } else if (sustained && db < ref - this.dipDb) {
         this.dip = { min: db, at: t, ref }
       }
       this.window.push(db)

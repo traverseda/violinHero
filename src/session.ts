@@ -52,6 +52,8 @@ export type NoteState = {
   wrong: Map<number, number>
   /** Seconds the current wrong note has lasted (to count each one once). */
   wrongRun: number
+  /** Wait mode: seconds held in tune at the note's start without a bow change heard. */
+  bowWait: number
 }
 
 export const POINTS: Record<Grade, number> = { perfect: 100, good: 70, ok: 30, miss: 0 }
@@ -72,6 +74,14 @@ export const START_GRACE = 0.1
  * 30% of the note, into it (play mode; wait mode simply holds).
  */
 export const BOW_GRACE = 0.3
+
+/**
+ * Wait mode: how long to hold a new stroke in tune, waiting to hear the bow
+ * change, before moving on anyway. The detector misses some real changes (a
+ * smooth change barely dips), so it must never hold you for long: the note
+ * goes on, marked as played in the same bow, and drops one grade.
+ */
+export const BOW_PATIENCE = 0.6
 
 /** Pitch within this many semitones of a note counts towards its sharp/flat statistics. */
 export const PITCH_WINDOW = 1.5
@@ -165,7 +175,7 @@ export class Session {
     this.beat = opts.leadIn ? -opts.leadIn : 0
     this.states = song.notes.map(note => ({
       note, heard: 0, open: 0, found: null, grade: null, done: false, centsSum: 0, centsSq: 0, centsTime: 0,
-      needsChange: false, changed: false, sameBow: false, wrongTime: 0, wrong: new Map(), wrongRun: 0,
+      needsChange: false, changed: false, sameBow: false, wrongTime: 0, wrong: new Map(), wrongRun: 0, bowWait: 0,
     }))
     // Every sounding note after the first starts a new stroke unless the one before is slurred into it.
     if (opts.bowChanges !== false) {
@@ -278,6 +288,11 @@ export class Session {
 
     if (this.opts.mode === 'wait') {
       const cur = this.current()
+      if (cur && !this.checkChange(cur) && this.isMatch(cur.note, midi) && (cur.bowWait += dt) >= BOW_PATIENCE) {
+        // In tune, but no bow change heard: move on, marked.
+        cur.sameBow = true
+        cur.changed = true
+      }
       if (cur && !this.checkChange(cur)) {
         // A new stroke: hold until the bow changes. Nothing is counted meanwhile.
         next = this.beat

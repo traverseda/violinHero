@@ -63,8 +63,9 @@ On each note block:
 | arc on top | Slurred into the next note, in the same bow |
 
 Each new note needs a bow change (unless it is slurred): wait mode holds
-until it hears one, and the bow view flashes "bow change ✓". Untick **Bow
-changes** if it is not hearing yours.
+briefly until it hears one, and the bow view flashes "bow change ✓". If it
+misses yours, the note goes on after a moment, marked "same bow". Untick
+**Bow changes** to turn it off.
 
 After each run you get stars, tips in words (for example "your 2 on A was
 14¢ flat: place it about 2 mm towards the bridge"), your hardest notes, and a

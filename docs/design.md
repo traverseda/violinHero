@@ -138,9 +138,14 @@ A note is never won by a single lucky frame:
   needs a bow change. Which direction is not checked, only that the bow
   reversed. `src/bowchange.ts` hears a change as the short dip in loudness
   when the string stops: in the first recording real changes dipped 25–36
-  dB, scratches within a stroke 12–17 dB, so the threshold is 18 dB.
-  Wait mode holds a new note until a change is heard ("Change bow" on the
-  highway). In play mode, a note started without one is marked "same bow"
+  dB and scratches within a stroke 12–17 dB, but in a song, changes between
+  repeated notes without stopping dipped only 15–18 dB and some barely at
+  all. A missed change costs more than a scratch heard as one, so the
+  threshold is 13 dB. Wait mode holds a new note until a change is heard
+  ("Change bow" on the highway, the block outlined amber), but only for
+  0.6 s of playing it in tune: then it moves on, and the note is marked
+  "same bow" and drops a grade. An earlier version held until it heard
+  one, and a player in tune on a repeated note was stuck for seconds. In play mode, a note started without one is marked "same bow"
   and drops one grade. The bow view flashes "bow change ✓" when one is
   heard, so you can see it is working. **Bow changes** in the header turns
   all of this off (URL `bows=0`) if it misses yours.

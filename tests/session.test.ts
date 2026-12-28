@@ -159,34 +159,54 @@ const bowed = { ...opts, bowChanges: true }
 
 test('wait mode: two notes on one pitch need a bow change between them', () => {
   const s = new Session(twin, { ...bowed, mode: 'wait' })
-  run(s, 3, () => 69) // hold the A, never change bow
+  run(s, 1.2, () => 69) // the first A, and into the second without changing bow
   assert.ok(s.states[0].done)
   assert.equal(s.beat, 1)
   assert.ok(s.waitingForBow)
-  // Change bow: the second note starts.
+  // Change bow: the second note starts at once, with nothing against it.
   s.update(1 / 60, 69, true)
   run(s, 0.5, () => 69)
   assert.ok(s.beat > 1.3)
+  assert.equal(s.states[1].sameBow, false)
+})
+
+test('wait mode: a bow change it does not hear holds you only briefly, and costs a grade', () => {
+  const s = new Session(twin, { ...bowed, mode: 'wait' })
+  run(s, 1.2, () => 69)
+  assert.ok(s.waitingForBow)
+  run(s, 0.15, () => 69) // still waiting, in tune
+  assert.ok(s.waitingForBow)
+  run(s, 0.6, () => 69) // past BOW_PATIENCE: on it goes
+  assert.ok(!s.waitingForBow && s.beat > 1, String(s.beat))
+  run(s, 1.2, () => 69)
+  assert.equal(s.states[1].sameBow, true)
+  assert.notEqual(s.states[1].grade, 'perfect')
+})
+
+test('wait mode: out of tune while waiting for the bow does not count towards moving on', () => {
+  const s = new Session(twin, { ...bowed, mode: 'wait' })
+  run(s, 1.2, () => 69)
+  run(s, 2, () => 70) // wrong note: still holding
+  assert.ok(s.waitingForBow && s.beat === 1)
 })
 
 test('wait mode: a change late in the previous note counts', () => {
   const s = new Session(twin, { ...bowed, mode: 'wait' })
   run(s, 0.6, () => 69)
   s.update(1 / 60, 69, true) // changed at 60%
-  run(s, 1, () => 69)
-  assert.ok(s.beat > 1.3, String(s.beat))
+  run(s, 0.7, () => 69)
+  assert.ok(s.beat > 1.1, String(s.beat))
+  assert.equal(s.states[1].sameBow, false)
 })
 
 test('wait mode: a slurred note needs no change', () => {
   const s = new Session(twin, { ...bowed, mode: 'wait' })
-  let t = 0
-  // Change bow at each of the first two boundaries only.
-  run(s, 6, s => { t += 1 / 60; return 69 })
-  assert.ok(s.waitingForBow && s.beat === 1)
+  run(s, 1.2, () => 69)
   s.update(1 / 60, 69, true); run(s, 1.2, () => 69)
   assert.ok(s.waitingForBow && Math.abs(s.beat - 2) < 1e-9)
   s.update(1 / 60, 69, true); run(s, 2.5, () => 69) // third and fourth, slurred, in one bow
   assert.ok(s.finished || s.beat >= 4)
+  assert.equal(s.states[3].sameBow, false)
 })
 
 test('play mode: no bow change costs one grade and is flagged', () => {
