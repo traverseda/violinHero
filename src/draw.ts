@@ -418,19 +418,45 @@ export class BowView {
       ctx.fillStyle = '#8a93a3'
       ctx.fillText(n.bow === 'down' ? 'frog → tip, pull' : 'tip → frog, push', 56, 42)
     }
-    const barX = 10, barW = w - 20, barY = h - 14
-    ctx.fillStyle = '#2c313c'
-    ctx.fillRect(barX, barY, barW, 4)
+    // Where on the bow you are: a small bow sliding under a fixed mark for
+    // the string, so it moves the same way as your right hand (a down bow
+    // slides it right). Reading the contact point off a fixed scale instead
+    // runs against the hand, which looked like a left-handed bow.
+    const cx2 = w / 2, by = h - 14, Lb = w * 0.8
+    const frogX = cx2 + Lb * this.pos, tipX = cx2 - Lb * (1 - this.pos)
+    ctx.save()
+    ctx.lineCap = 'round'
+    ctx.strokeStyle = '#efe6d2'
+    ctx.lineWidth = 3
+    ctx.beginPath()
+    ctx.moveTo(tipX, by)
+    ctx.lineTo(frogX, by)
+    ctx.stroke()
+    ctx.strokeStyle = '#6b3f1f'
+    ctx.lineWidth = 2
+    ctx.beginPath()
+    ctx.moveTo(tipX, by - 5)
+    ctx.lineTo(frogX, by - 6)
+    ctx.stroke()
+    ctx.fillStyle = '#222'
+    ctx.fillRect(frogX - 14, by - 10, 16, 10)
+    ctx.restore()
     ctx.fillStyle = '#8a93a3'
     ctx.font = '11px system-ui, sans-serif'
-    ctx.fillText('tip', barX, barY - 4)
-    ctx.textAlign = 'right'
-    ctx.fillText('frog', barX + barW, barY - 4)
-    // tip is on the left of the picture, so position 0 (frog) is at the right
-    const mx = barX + barW * (1 - this.pos)
-    ctx.fillStyle = '#ffffff'
+    ctx.textAlign = 'center'
+    ctx.fillText('tip', tipX, by - 9)
+    ctx.fillText('frog', frogX - 6, by - 13)
+    // The string, fixed
+    ctx.strokeStyle = '#ffffff'
+    ctx.lineWidth = 2
     ctx.beginPath()
-    ctx.arc(mx, barY + 2, 6, 0, Math.PI * 2)
-    ctx.fill()
+    ctx.moveTo(cx2, by - 14)
+    ctx.lineTo(cx2, by + 8)
+    ctx.stroke()
+
+    ctx.textAlign = 'right'
+    ctx.fillStyle = '#5a6170'
+    ctx.font = '11px system-ui, sans-serif'
+    ctx.fillText('seen from your chin · bow in your right hand', w - 8, 16)
   }
 }
