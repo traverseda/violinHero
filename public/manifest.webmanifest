@@ -1,0 +1,14 @@
+{
+  "id": "./",
+  "name": "Violin Hero",
+  "short_name": "Violin Hero",
+  "description": "Learn violin melodies by playing along; the microphone checks your notes.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#0f1115",
+  "theme_color": "#15171d",
+  "icons": [
+    { "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
+  ]
+}

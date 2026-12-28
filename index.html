@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Violin Hero</title>
+  <link rel="icon" href="/icon.svg">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <meta name="theme-color" content="#15171d">
+  <link rel="stylesheet" href="/src/style.css">
+</head>
+<body>
+  <header>
+    <h1>Violin Hero</h1>
+    <label>Song <select id="song"></select></label>
+    <label>Mode
+      <select id="mode">
+        <option value="wait">Wait for me</option>
+        <option value="play">Play along</option>
+        <option value="listen">Listen</option>
+      </select>
+    </label>
+    <label>Speed <input id="speed" type="range" min="0.4" max="1.3" step="0.05" value="1"> <output id="speed-out">100%</output></label>
+    <label>Tolerance <input id="tol" type="range" min="15" max="80" step="5" value="40"> <output id="tol-out">±40¢</output></label>
+    <label title="Click on every beat, not just the count-in"><input id="click" type="checkbox"> Metronome</label>
+    <label title="The computer plays perfectly, to try the game without a violin"><input id="demo" type="checkbox"> Demo</label>
+    <label id="rec-label" title="Save each run's microphone audio (FLAC) and a log to recordings/, for checking the feedback against real playing. Dev server only."><input id="rec" type="checkbox"> Record runs <span id="rec-dot" class="rec-dot" hidden>● REC</span></label>
+    <span class="buttons">
+      <button id="start" class="primary">Start</button>
+      <button id="restart">Restart</button>
+      <button id="tuner-open" title="Tune your strings (T)">Tuner</button>
+      <button id="capture-open" title="Record test exercises on a real violin, for tuning the detector">Capture</button>
+    </span>
+  </header>
+
+  <main>
+    <section class="highway-wrap">
+      <canvas id="highway"></canvas>
+      <div id="overlay" class="overlay"></div>
+      <div id="capture-panel" class="tuner-panel capture-panel" hidden>
+        <div class="card">
+          <h2>Capture test recordings</h2>
+          <div class="cap-steps"></div>
+          <div class="cap-body"></div>
+          <div class="cap-meter"><div class="cap-level"></div></div>
+          <div class="cap-hear muted"></div>
+          <div class="cap-bar"><div class="cap-progress"></div></div>
+          <div class="cap-time muted"></div>
+          <p class="tuner-row"><button class="cap-cancel">Cancel</button><button class="cap-next primary">Start recording</button></p>
+        </div>
+      </div>
+      <div id="tuner-panel" class="tuner-panel" hidden>
+        <div class="card">
+          <h2>Tuner</h2>
+          <p class="muted">Bow each open string. Tune the A first, then D, G and E. Click a string to tune only that one.</p>
+          <div class="tuner-strings"></div>
+          <div class="tuner-target muted"></div>
+          <div class="tuner-note">–</div>
+          <div class="tuner-cents"></div>
+          <div class="tuner-dial">
+            <div class="tuner-zone"></div>
+            <div class="tuner-ticks"></div>
+            <div class="tuner-big-needle"></div>
+          </div>
+          <div class="tuner-advice"></div>
+          <p class="tuner-row">
+            <button class="tuner-ref">Play reference</button>
+            <label>A4 = <input id="a4" type="number" min="400" max="480" step="1" value="440"> Hz</label>
+            <button id="tuner-close" class="primary">Done</button>
+          </p>
+        </div>
+      </div>
+    </section>
+    <aside>
+      <div class="hand-wrap"><canvas id="hand"></canvas><div id="hand-caption" class="caption"></div></div>
+      <canvas id="bow"></canvas>
+      <div class="tuner">
+        <div class="tuner-text"><span id="tuner-note">–</span> <span id="tuner-hz"></span></div>
+        <div class="tuner-scale"><div class="tuner-zero"></div><div id="tuner-needle" class="tuner-needle"></div></div>
+        <div class="tuner-labels"><span>−50¢</span><span>in tune</span><span>+50¢</span></div>
+      </div>
+      <div class="stats">
+        <div><span id="score">0</span><small>score</small></div>
+        <div><span id="combo">0</span><small>streak</small></div>
+        <div><span id="accuracy">–</span><small>on pitch</small></div>
+      </div>
+    </aside>
+  </main>
+
+  <details class="custom">
+    <summary>Your own songs</summary>
+    <p>Write a song below, or open a <code>.song</code> file from your computer. Nothing you write here leaves your browser.
+      <a href="https://github.com/traverseda/violinHero/blob/main/docs/song-format.md">The song format</a>.</p>
+    <textarea id="custom-text" spellcheck="false" rows="10"></textarea>
+    <p>
+      <button id="custom-play">Use this song</button>
+      <label class="file">Open .song file <input id="custom-file" type="file" accept=".song,.txt,text/plain"></label>
+      <span id="custom-error" class="error"></span>
+    </p>
+  </details>
+
+  <script type="module" src="/src/main.ts"></script>
+</body>
+</html>
