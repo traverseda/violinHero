@@ -130,3 +130,54 @@ export function progress(runs: Run[]) {
     songs: [...songs.values()].sort((a, b) => b.last.localeCompare(a.last)),
   }
 }
+
+/** Minutes a day must reach for each step of the calendar's shading, after "none". */
+export const CALENDAR_STEPS = [5, 15, 30]
+
+export type CalendarDay = {
+  /** Local YYYY-MM-DD. */
+  day: string
+  seconds: number
+  runs: number
+  /** 0 none, 1 under 5 min, 2 under 15, 3 under 30, 4 30 min or more. */
+  step: number
+  /** After today: drawn as blank. */
+  future: boolean
+}
+
+const localDayOf = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+
+/**
+ * A GitHub-style practice calendar: one column per week, Sunday to Saturday,
+ * the last column holding today, `weeks` columns in all. Each day carries the
+ * time played in runs that finished on it (local time). Days are binned by
+ * fixed minutes, not by your own quartiles, so a square means the same on a
+ * busy month as a quiet one.
+ */
+export function practiceCalendar(runs: Run[], now = new Date(), weeks = 53) {
+  const byDay = new Map<string, { seconds: number; runs: number }>()
+  for (const r of runs) {
+    const k = localDayOf(new Date(r.date))
+    const d = byDay.get(k) ?? { seconds: 0, runs: 0 }
+    d.seconds += r.seconds
+    d.runs++
+    byDay.set(k, d)
+  }
+  const today = localDayOf(now)
+  const start = new Date(now.getFullYear(), now.getMonth(), now.getDate() - now.getDay() - 7 * (weeks - 1))
+  const columns: CalendarDay[][] = []
+  let total = 0, active = 0
+  for (let w = 0; w < weeks; w++) {
+    const col: CalendarDay[] = []
+    for (let i = 0; i < 7; i++) {
+      const k = localDayOf(new Date(start.getFullYear(), start.getMonth(), start.getDate() + w * 7 + i))
+      const d = byDay.get(k) ?? { seconds: 0, runs: 0 }
+      const future = k > today
+      const step = !d.runs ? 0 : 1 + CALENDAR_STEPS.filter(m => d.seconds >= m * 60).length
+      if (!future && d.runs) { total += d.seconds; active++ }
+      col.push({ day: k, seconds: d.seconds, runs: d.runs, step, future })
+    }
+    columns.push(col)
+  }
+  return { columns, seconds: total, days: active }
+}

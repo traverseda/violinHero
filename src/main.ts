@@ -9,7 +9,7 @@ import { TunerView } from './tunerView.ts'
 import { CaptureView } from './capture.ts'
 import { RunLog } from './runlog.ts'
 import { buildReport, noteLine } from './report.ts'
-import { progress, skillsOf } from './progress.ts'
+import { practiceCalendar, progress, skillsOf } from './progress.ts'
 import * as pomo from './pomodoro.ts'
 import { progressHtml } from './progressView.ts'
 import { compare, loadRuns, saveRun, streakDays, type Run } from './history.ts'
@@ -380,7 +380,7 @@ function openProgress() {
   replayView = null
   const runs = loadRuns(localStorage)
   ui.replayPanel.hidden = false
-  ui.replayPanel.innerHTML = progressHtml(progress(runs), streakDays(runs))
+  ui.replayPanel.innerHTML = progressHtml(progress(runs), streakDays(runs), practiceCalendar(runs))
   ui.replayPanel.querySelector<HTMLElement>('.rp-close')!.onclick = closeReplay
   const rp = ui.replayPanel.querySelector<HTMLElement>('.rp-replays')
   if (rp) rp.onclick = openReplayList

@@ -227,6 +227,13 @@ from your last three runs against the three before, a chart per skill (a
 dot per run, hover for the run), your songs and a table of every run.
 Runs saved before skills were recorded count in the songs table, not in the skills.
 
+Under the radar chart, a practice calendar in the style of GitHub's contribution
+graph: a square per day for the last year, a column per week, shaded by the
+time played in runs that day (hover for the minutes and runs). The shades
+are fixed steps (under 5, 15 and 30 minutes, then more), not your own
+quartiles, so a square means the same in a busy month as in a quiet one.
+Only time in runs counts; the practice timer keeps no history.
+
 ### The list beside the highway
 
 Every note, as it is graded, is added to the top of a list on the left of

@@ -203,6 +203,11 @@ button.on { border-color: var(--accent); color: var(--accent); }
 .progress .radar-legend { justify-content: center; }
 .progress .radar-legend span::before { content: ''; display: inline-block; width: 1.2em; height: 0.35em; vertical-align: middle; margin-right: 0.35em; background: var(--c); border-radius: 2px; }
 .progress .radar-legend .dash::before { background: none; border-top: 2px dashed #8a93a3; height: 0; }
+.progress .calendar { overflow-x: auto; }
+.progress .calendar svg { display: block; min-width: 40rem; max-width: 56rem; }
+.progress .calendar rect:hover { stroke: var(--muted); stroke-width: 1; }
+.progress .cal-legend { flex-wrap: wrap; gap: 0.3rem 1rem; }
+.progress .cal-legend span::before { content: ''; display: inline-block; width: 0.75em; height: 0.75em; vertical-align: middle; margin-right: 0.35em; background: var(--c); border-radius: 2px; }
 .progress .legend { display: flex; gap: 1rem; font-size: 0.85rem; margin: 0.2rem 0; }
 
 /* Practice timer */

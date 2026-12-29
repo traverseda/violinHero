@@ -48,3 +48,7 @@
 - Second Capture take needed: the first one has almost no sustained
   bowing. The bowed-open-strings step was skipped after 3 s, and the
   finger spots were plucked. Bowing is what the game is built around.
+- The practice calendar counts only time spent in runs. Practice outside
+  the game (scales off the highway, tuning, a lesson) does not show. The
+  pomodoro timer could log finished blocks per day and the calendar could
+  count those too: worth it, or is run time the honest measure?

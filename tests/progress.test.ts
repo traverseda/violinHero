@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import type { Run } from '../src/history.ts'
-import { progress, skillsOf } from '../src/progress.ts'
+import { practiceCalendar, progress, skillsOf } from '../src/progress.ts'
 import { buildReport } from '../src/report.ts'
 import { Session } from '../src/session.ts'
 import { parseSong } from '../src/song.ts'
@@ -64,4 +64,25 @@ test('a run is measured on the skills its mode can show', () => {
   assert.equal(k.rightNotes, 1)
   assert.notEqual(k.findTime, null)
   assert.equal(k.bowChanges, null) // wait mode, bow changes off
+})
+
+test('the practice calendar adds up each day and ends on the week of today', () => {
+  const now = new Date(2026, 11, 29, 20) // a Tuesday
+  const at = (d: number, h: number) => new Date(2026, 11, d, h).toISOString()
+  const runs = [
+    run(at(29, 9), 0.5, 20, { seconds: 120 }), run(at(29, 18), 0.5, 20, { seconds: 240 }), // 6 min
+    run(at(27, 10), 0.5, 20, { seconds: 40 * 60 }),
+    run(at(1, 10), 0.5, 20, { seconds: 60 }),
+  ]
+  const cal = practiceCalendar(runs, now, 5)
+  assert.equal(cal.columns.length, 5)
+  const last = cal.columns.at(-1)!
+  assert.equal(last[0].day, '2026-12-27') // Sunday
+  assert.deepEqual([last[0].step, last[2].step, last[1].step], [4, 2, 0])
+  assert.equal(last[2].runs, 2)
+  assert.equal(last[2].seconds, 360)
+  assert.ok(last[3].future && !last[2].future)
+  assert.equal(cal.columns[0][0].day, '2026-11-29')
+  assert.equal(cal.days, 3)
+  assert.equal(cal.seconds, 360 + 2400 + 60)
 })

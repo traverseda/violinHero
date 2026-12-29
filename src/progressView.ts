@@ -3,10 +3,11 @@
 // Charts are one series each (one colour, no legend: the title names it),
 // with a dot per run that shows the run on hover, and a table view below.
 
-import type { progress as progressOf } from './progress.ts'
-import { SKILLS } from './progress.ts'
+import type { practiceCalendar, progress as progressOf } from './progress.ts'
+import { CALENDAR_STEPS, SKILLS } from './progress.ts'
 
 type Progress = ReturnType<typeof progressOf>
+type Calendar = ReturnType<typeof practiceCalendar>
 
 const LINE = '#4cc9f0'
 const GRID = '#2c313c'
@@ -89,13 +90,45 @@ function radar(skills: Progress['skills']) {
   return `<div class="radar"><svg viewBox="0 0 ${S} ${S}" width="100%" role="img" aria-label="Skill levels">${rings}${axes}${before}${now}${dots}</svg>${legend}</div>`
 }
 
+/** Shades for no practice, then each step of CALENDAR_STEPS, light ending at the accent. */
+const SHADES = ['#23262e', '#17404e', '#1f6a82', '#2f9bbd', LINE]
+
+const duration = (sec: number) => sec >= 3600 ? `${(sec / 3600).toFixed(1)} h` : sec >= 60 ? `${Math.round(sec / 60)} min` : `${Math.round(sec)} s`
+
+/** The practice calendar, GitHub style: a square per day, a column per week, darker for less time played. */
+function calendar(cal: Calendar) {
+  const C = 11, G = 3, padL = 28, padT = 16
+  const W = padL + cal.columns.length * (C + G), H = padT + 7 * (C + G)
+  const parse = (k: string) => { const [y, m, d] = k.split('-').map(Number); return new Date(y, m - 1, d) }
+  let months = '', lastMonth = -1
+  const cells = cal.columns.map((col, w) => {
+    const first = parse(col[0].day)
+    // Label a month over the first week that starts in it, unless it would crowd the left edge.
+    if (first.getMonth() !== lastMonth) {
+      if (lastMonth !== -1 || first.getDate() <= 7) months += `<text x="${padL + w * (C + G)}" y="10" fill="${INK}" font-size="10">${first.toLocaleDateString(undefined, { month: 'short' })}</text>`
+      lastMonth = first.getMonth()
+    }
+    return col.map((d, i) => {
+      if (d.future) return ''
+      const when = parse(d.day).toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' })
+      const what = d.runs ? `${duration(d.seconds)} played, ${d.runs} run${d.runs === 1 ? '' : 's'}` : 'no practice'
+      return `<rect x="${padL + w * (C + G)}" y="${padT + i * (C + G)}" width="${C}" height="${C}" rx="2" fill="${SHADES[d.step]}"><title>${esc(`${when}: ${what}`)}</title></rect>`
+    }).join('')
+  }).join('')
+  const weekdays = [1, 3, 5].map(i => `<text x="${padL - 5}" y="${padT + i * (C + G) + 9}" fill="${INK}" font-size="10" text-anchor="end">${['', 'Mon', '', 'Wed', '', 'Fri'][i]}</text>`).join('')
+  const bounds = ['none', `under ${CALENDAR_STEPS[0]} min`, ...CALENDAR_STEPS.slice(1).map(m => `under ${m} min`), `${CALENDAR_STEPS.at(-1)} min or more`]
+  const legend = `<p class="legend cal-legend">${SHADES.map((c, i) => `<span style="--c:${c}">${bounds[i]}</span>`).join('')}</p>`
+  return `<div class="calendar"><svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="Days practised in the last year">${months}${weekdays}${cells}</svg></div>
+    <p class="muted small">${cal.days} day${cal.days === 1 ? '' : 's'} practised in the last year, ${duration(cal.seconds)} played.</p>${legend}`
+}
+
 const DATA = `<h3>Your data</h3>
     <p class="muted">Your runs, replays and songs live in this browser. Export them to a file to keep them safe or move them to another computer; importing adds what is new and keeps what is here.</p>
     <p class="replay-controls"><button class="rp-export">Export your data</button>
       <label class="button">Import data… <input class="rp-import" type="file" accept=".json,application/json" hidden></label>
       <span class="rp-data-msg muted"></span></p>`
 
-export function progressHtml(p: Progress, streak: number) {
+export function progressHtml(p: Progress, streak: number, cal: Calendar) {
   if (!p.runs) return `<div class="card replay progress"><h2>Progress</h2><p>No runs yet. Finish a song and your progress starts here.</p>${DATA}
     <p class="replay-controls"><button class="rp-close">Close</button></p></div>`
 
@@ -141,6 +174,8 @@ export function progressHtml(p: Progress, streak: number) {
       <div><b class="big">${p.level === null ? '–' : pct(p.level)}</b><small>overall level, your last 3 runs</small><p class="trend">${overallTrend}</p></div>
       ${radar(p.skills)}
     </div>
+    <h3>Practice</h3>
+    ${calendar(cal)}
     <h3>Overall level over time</h3>
     ${chart(p.overall.slice(-40), 820, 130)}
     <h3>Skills</h3>
