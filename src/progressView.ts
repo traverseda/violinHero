@@ -89,8 +89,14 @@ function radar(skills: Progress['skills']) {
   return `<div class="radar"><svg viewBox="0 0 ${S} ${S}" width="100%" role="img" aria-label="Skill levels">${rings}${axes}${before}${now}${dots}</svg>${legend}</div>`
 }
 
+const DATA = `<h3>Your data</h3>
+    <p class="muted">Your runs, replays and songs live in this browser. Export them to a file to keep them safe or move them to another computer; importing adds what is new and keeps what is here.</p>
+    <p class="replay-controls"><button class="rp-export">Export your data</button>
+      <label class="button">Import data… <input class="rp-import" type="file" accept=".json,application/json" hidden></label>
+      <span class="rp-data-msg muted"></span></p>`
+
 export function progressHtml(p: Progress, streak: number) {
-  if (!p.runs) return `<div class="card replay progress"><h2>Progress</h2><p>No runs yet. Finish a song and your progress starts here.</p>
+  if (!p.runs) return `<div class="card replay progress"><h2>Progress</h2><p>No runs yet. Finish a song and your progress starts here.</p>${DATA}
     <p class="replay-controls"><button class="rp-close">Close</button></p></div>`
 
   const hours = p.seconds >= 3600 ? `${(p.seconds / 3600).toFixed(1)} h` : `${Math.round(p.seconds / 60)} min`
@@ -144,6 +150,7 @@ export function progressHtml(p: Progress, streak: number) {
     <details><summary>All runs as a table</summary>
       <div class="table-scroll"><table class="songs"><tr><th>When</th><th>Song</th><th>Overall</th>${p.skills.map(s => `<th>${esc(s.name)}</th>`).join('')}</tr>${rows}</table></div>
     </details>
+    ${DATA}
     <p class="replay-controls"><button class="rp-replays">Replays</button><button class="rp-close">Close</button></p>
   </div>`
 }

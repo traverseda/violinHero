@@ -10,8 +10,11 @@ import { CaptureView } from './capture.ts'
 import { RunLog } from './runlog.ts'
 import { buildReport, noteLine } from './report.ts'
 import { progress, skillsOf } from './progress.ts'
+import * as pomo from './pomodoro.ts'
 import { progressHtml } from './progressView.ts'
 import { compare, loadRuns, saveRun, streakDays, type Run } from './history.ts'
+import { exportAll, importAll } from './backup.ts'
+import { loadLibrary, removeSong, saveSong } from './library.ts'
 import { resultsHtml } from './results.ts'
 import { ReplayRecorder, loadReplays, saveReplay, tendencies, type Replay } from './replay.ts'
 import { ReplayView, replayListHtml } from './replayView.ts'
@@ -29,11 +32,14 @@ const files = {
   ...import.meta.glob<string>('../songs/local/*.song', { query: '?raw', import: 'default', eager: true }),
 }
 const songs = new Map<string, Song>()
+/** Each song's text, for downloading it. */
+const songTexts = new Map<string, string>()
 const loadErrors: string[] = []
 for (const [path, text] of Object.entries(files).sort()) {
   const id = path.replace(/^.*\/songs\//, '').replace(/\.song$/, '')
   try {
     songs.set(id, parseSong(text, id))
+    songTexts.set(id, text)
   } catch (e) {
     loadErrors.push(`${path}: ${(e as Error).message}`)
   }
@@ -66,7 +72,7 @@ function fillSongList() {
   ui.song.replaceChildren(...[...songs.values()].map(s => {
     const o = document.createElement('option')
     o.value = s.id
-    o.textContent = (s.id.startsWith('local/') ? '★ ' : '') + (s.id === 'custom' ? '✎ ' : '') + s.title
+    o.textContent = (s.id.startsWith('local/') ? '★ ' : '') + (s.id.startsWith('my/') ? '♪ ' : '') + (s.id === 'custom' ? '✎ ' : '') + s.title
     return o
   }))
 }
@@ -297,11 +303,46 @@ function showResults() {
   document.getElementById('try-play')?.addEventListener('click', again(() => { ui.mode.value = 'play' }))
   document.getElementById('stricter')?.addEventListener('click', again(() => { ui.tol.value = String(Math.max(15, Number(ui.tol.value) - 10)) }))
   document.getElementById('review')?.addEventListener('click', () => replay && openReplay(replay))
-  $('export-history').onclick = () => {
-    const a = document.createElement('a')
-    a.href = URL.createObjectURL(new Blob([JSON.stringify(loadRuns(localStorage), null, 1)], { type: 'application/json' }))
-    a.download = 'violinhero-history.json'
-    a.click()
+  $('export-history').onclick = exportData
+}
+
+// ------------------------------------------------------------ your data
+
+function download(name: string, text: string, type = 'text/plain') {
+  const a = document.createElement('a')
+  a.href = URL.createObjectURL(new Blob([text], { type }))
+  a.download = name
+  a.click()
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000)
+}
+
+function exportData() {
+  download(`violinhero-backup-${new Date().toISOString().slice(0, 10)}.json`, JSON.stringify(exportAll(localStorage)), 'application/json')
+}
+
+async function importData(file: File): Promise<string> {
+  try {
+    const sum = importAll(localStorage, JSON.parse(await file.text()))
+    loadLibrarySongs()
+    fillSongList()
+    ui.song.value = session.song.id
+    const parts = [`${sum.runs} run${sum.runs === 1 ? '' : 's'}`, `${sum.replays} replay${sum.replays === 1 ? '' : 's'}`, `${sum.songs} song${sum.songs === 1 ? '' : 's'}`]
+    return `Imported ${parts.join(', ')}${sum.custom ? ', and the song editor text' : ''}. Anything already here was kept.`
+  } catch (e) {
+    return `Could not import that file: ${(e as Error).message}`
+  }
+}
+
+/** Songs from your library are "my/<id>" in the song list. */
+function loadLibrarySongs() {
+  for (const id of [...songs.keys()]) if (id.startsWith('my/')) { songs.delete(id); songTexts.delete(id) }
+  for (const s of loadLibrary(localStorage)) {
+    try {
+      songs.set('my/' + s.id, parseSong(s.text, 'my/' + s.id))
+      songTexts.set('my/' + s.id, s.text)
+    } catch (e) {
+      loadErrors.push(`your song "${s.id}": ${(e as Error).message}`)
+    }
   }
 }
 
@@ -343,6 +384,14 @@ function openProgress() {
   ui.replayPanel.querySelector<HTMLElement>('.rp-close')!.onclick = closeReplay
   const rp = ui.replayPanel.querySelector<HTMLElement>('.rp-replays')
   if (rp) rp.onclick = openReplayList
+  ui.replayPanel.querySelector<HTMLElement>('.rp-export')!.onclick = exportData
+  const file = ui.replayPanel.querySelector<HTMLInputElement>('.rp-import')!
+  file.onchange = async () => {
+    if (!file.files?.[0]) return
+    const msg = await importData(file.files[0])
+    openProgress()
+    ui.replayPanel.querySelector('.rp-data-msg')!.textContent = msg
+  }
 }
 
 /** A line in the list beside the highway for a note just graded. Click it to see that note in the replay. */
@@ -480,6 +529,7 @@ function useCustom(text: string) {
     const song = parseSong(text, 'custom')
     localStorage.setItem(CUSTOM_KEY, text)
     songs.set('custom', song)
+    songTexts.set('custom', text)
     fillSongList()
     ui.song.value = 'custom'
     ui.customError.textContent = ''
@@ -499,7 +549,128 @@ $<HTMLInputElement>('custom-file').onchange = async e => {
   useCustom(ui.customText.value)
 }
 const saved = localStorage.getItem(CUSTOM_KEY)
-if (saved) try { songs.set('custom', parseSong(saved, 'custom')) } catch { /* shown when they press the button */ }
+if (saved) try { songs.set('custom', parseSong(saved, 'custom')); songTexts.set('custom', saved) } catch { /* shown when they press the button */ }
+loadLibrarySongs()
+
+$('custom-save').onclick = () => {
+  try {
+    const id = 'my/' + saveSong(localStorage, ui.customText.value)
+    loadLibrarySongs()
+    fillSongList()
+    ui.song.value = id
+    ui.customError.textContent = ''
+    writeUrl()
+    newSession()
+  } catch (e) {
+    ui.customError.textContent = e instanceof SongError ? e.message : String(e)
+  }
+}
+$('song-download').onclick = () => {
+  const id = ui.song.value
+  download(id.replace(/^.*\//, '') + '.song', songTexts.get(id) ?? '')
+}
+$('song-edit').onclick = () => {
+  ui.customText.value = songTexts.get(ui.song.value) ?? ''
+  ;($('custom-details') as HTMLDetailsElement).open = true
+}
+$('song-remove').onclick = () => {
+  const id = ui.song.value
+  if (!id.startsWith('my/') || !confirm(`Remove "${songs.get(id)?.title}" from your songs? Download it first to keep a copy.`)) return
+  removeSong(localStorage, id.slice(3))
+  loadLibrarySongs()
+  fillSongList()
+  writeUrl()
+  newSession()
+}
+function showSongButtons() {
+  $('song-remove').hidden = !ui.song.value.startsWith('my/')
+}
+ui.song.addEventListener('input', showSongButtons)
+
+// ------------------------------------------------------------ practice timer
+
+// The timer's state is kept in the browser so a reload does not lose a block in progress.
+const TIMER_KEY = 'violinhero.timer'
+let timer = pomo.parseTimer(localStorage.getItem(TIMER_KEY), Date.now())
+/** A chime that waits for the run to end, so the microphone does not hear it mid-song. */
+let chimePending: 'practice-done' | 'break-done' | null = null
+
+function saveTimer() {
+  localStorage.setItem(TIMER_KEY, JSON.stringify(timer))
+}
+
+function chime(kind: 'practice-done' | 'break-done') {
+  if (!synth) return
+  // Down for a break, up to start again.
+  const notes = kind === 'practice-done' ? [88, 84, 81] : [81, 84, 88]
+  notes.forEach((m, i) => setTimeout(() => synth?.note(m, 0.25), i * 180))
+}
+
+function notice(text: string, button?: { label: string; action: () => void }) {
+  const n = $('notice')
+  n.innerHTML = `<span>${escape(text)}</span>${button ? `<button class="primary">${escape(button.label)}</button>` : ''}<button class="close" title="Dismiss">×</button>`
+  n.hidden = false
+  if (button) n.querySelector<HTMLElement>('.primary')!.onclick = () => { n.hidden = true; button.action() }
+  n.querySelector<HTMLElement>('.close')!.onclick = () => { n.hidden = true }
+}
+
+function showTimer() {
+  const now = Date.now()
+  const b = $('pomo')
+  const paused = timer.pausedLeft !== null
+  const label = timer.phase === 'break' ? 'Break' : 'Practice'
+  b.textContent = `${label} ${pomo.clockText(pomo.left(timer, now))}${paused ? ' ❚❚' : ''}`
+  b.className = timer.phase === 'idle' ? '' : timer.phase + (paused ? ' paused' : '')
+  b.title = timer.phase === 'idle' ? 'Start a practice block' : paused ? 'Resume' : 'Pause'
+  $('pomo-reset').hidden = timer.phase === 'idle'
+  $('pomo-done').textContent = timer.done ? `${timer.done} today` : ''
+  $<HTMLSelectElement>('pomo-len').value = String(timer.minutes)
+  document.title = timer.phase === 'idle' ? 'Violin Hero' : `${pomo.clockText(pomo.left(timer, now))} ${label.toLowerCase()} · Violin Hero`
+}
+
+function tickTimer() {
+  const r = pomo.tick(timer, Date.now())
+  timer = r.state
+  if (r.event) {
+    saveTimer()
+    if (r.event === 'practice-done') {
+      const mins = pomo.breakMinutes(timer.done)
+      notice(`${timer.done === 1 ? 'One block' : `${timer.done} blocks`} of practice done today. ${running ? 'Finish this run, then take' : 'Take'} a ${mins}-minute break: put the violin down, rest your arms.`)
+    } else {
+      notice('Break over.', { label: `Practice ${timer.minutes} min`, action: () => { timer = pomo.start(timer, Date.now()); saveTimer(); showTimer() } })
+    }
+    if (running) chimePending = r.event
+    else chime(r.event)
+  }
+  if (chimePending && !running) {
+    chime(chimePending)
+    chimePending = null
+  }
+  showTimer()
+}
+
+$('pomo').onclick = () => {
+  const now = Date.now()
+  // The click is a user gesture: the browser lets the chime play from now on.
+  if (!audio) audio = new AudioContext()
+  synth ??= new Synth(audio)
+  if (timer.phase === 'idle') timer = pomo.start(timer, now)
+  else timer = timer.pausedLeft !== null ? pomo.resume(timer, now) : pomo.pause(timer, now)
+  saveTimer()
+  showTimer()
+}
+$('pomo-reset').onclick = () => { timer = pomo.reset(timer, Date.now()); saveTimer(); showTimer() }
+$<HTMLSelectElement>('pomo-len').onchange = e => {
+  timer = { ...timer, minutes: Number((e.target as HTMLSelectElement).value) }
+  // A new length applies to the next block, or now if none is running.
+  saveTimer()
+  showTimer()
+}
+// A reload after a phase ended: catch up quietly.
+for (let r = pomo.tick(timer, Date.now()); r.event; r = pomo.tick(timer, Date.now())) timer = r.state
+saveTimer()
+showTimer()
+setInterval(tickTimer, 1000)
 
 // ------------------------------------------------------------ boot
 
@@ -507,6 +678,7 @@ fillSongList()
 readUrl()
 writeUrl()
 newSession()
+showSongButtons()
 for (const el of [ui.song, ui.mode, ui.speed, ui.tol, ui.bows]) el.addEventListener('input', () => { writeUrl(); newSession() })
 for (const el of [ui.click, ui.demo]) el.addEventListener('input', writeUrl)
 ui.rec.addEventListener('input', () => { writeUrl(); if (!ui.rec.checked) endRunLog(false) })

@@ -236,6 +236,55 @@ played on it, same bow). It scrolls, so the whole run stays there. Click a
 line to open the replay at that note, during the run or after. It is
 hidden on narrow screens, where the highway needs the room.
 
+### Practice timer
+
+A pomodoro timer in the header (`src/pomodoro.ts`): a practice block, then
+a 5-minute break, a 15-minute one after every fourth block. Breaks matter
+more on the violin than most things: the left hand and bow arm tire, and
+tired practice builds tension. When a block ends during a run, the note
+shows at once but the chime waits until the run stops, so the microphone
+does not hear it as playing. After a break the timer waits for you to start
+the next block. Its state is kept in the browser so a reload does not lose
+a block in progress.
+
+### Importing a recording
+
+`import.html` turns audio into a song. Basic Pitch (Spotify's open-source,
+Apache-2.0 transcription model, about 900 kB, run with TensorFlow.js) hears
+the notes; it is loaded only on that page. Its output needs cleaning for a
+violin (`src/transcribe.ts`), from what it did with a real recording:
+- rumble and room noise heard as very low notes, and squeaks as very high
+  ones: only first position is kept, after an automatic octave shift
+- the violin's strong overtones heard as a quieter note an octave (or an
+  octave and a fifth) above: dropped
+- a held note split by a bow wobble: short same-pitch fragments are joined
+
+Basic Pitch hears every instrument but does not say which is which, so the
+notes are split into the top line (usually the melody) and what is below
+it; you choose which go into the song, and can mute either in playback.
+The tempo is the one whose beats line up best with the note starts, with a
+mild preference for 60–140 BPM since half and double also line up; ½ and ×2
+fix that by hand. Notes snap to a grid (½ beat by default), gaps become
+rests, and a note crossing a bar line is split and slurred. Free-tempo
+playing (a beginner in wait mode) has no beat to find, and the rhythm then
+needs fixing by hand; the pitches come through.
+
+Recording on the page is for making exercises: with its metronome, the
+clicks give the tempo, the beat and the bar lines exactly. The clicks are
+30 ms and above the violin's range, so they are not taken for notes and
+speakers are fine. The take can be downloaded as WAV.
+
+### Your songs and your data
+
+Songs you save (from the importer or the editor) are kept in the browser
+by title (`src/library.ts`); saving the same title again replaces it. Any
+song can be downloaded as a `.song` file. **Export your data** writes one
+JSON file with your runs, replays, songs and the editor's text
+(`src/backup.ts`). Importing it merges: runs and replays already present
+are kept and only new ones added, and a different song with a name already
+taken is kept under a new name, so bringing in a backup from another
+computer loses nothing. The older history-only export still imports.
+
 ### Run history
 
 Past runs live in the browser's localStorage (`src/history.ts`). This is
@@ -272,8 +321,9 @@ is on the violin.
 The URL query holds the settings, so a link reproduces a practice session.
 Songs are files in `songs/`, and the deployed site is built from the
 repository. The browser keeps only what has no other home: the text of the
-song you are writing in the **Your own songs** box, your run history, and
-your replays.
+song you are writing in the **Your own songs** box, your saved songs, your
+run history, your replays, and the practice timer. **Export your data**
+saves all of it but the timer to a file.
 
 ## Out of scope for now
 

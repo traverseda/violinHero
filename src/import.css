@@ -1,0 +1,28 @@
+body.importer { height: auto; min-height: 100vh; display: block; }
+.importer header { position: sticky; top: 0; background: var(--bg); z-index: 2; }
+.imp { display: block; padding: 0.8rem 1.2rem 3rem; max-width: 80rem; margin: 0 auto; }
+.imp p { line-height: 1.45; }
+.imp .step + .step { margin-top: 1rem; }
+.imp .bar { height: 6px; background: #23262e; border-radius: 3px; overflow: hidden; max-width: 30rem; }
+.imp #progress { height: 100%; width: 0; background: var(--accent); }
+.imp label.file input { display: none; }
+.imp label.button { color: var(--text); background: #1d2028; border: 1px solid var(--line); border-radius: 6px; padding: 0.35rem 0.6rem; cursor: pointer; }
+.imp .controls { display: grid; grid-template-columns: repeat(auto-fit, minmax(17rem, 1fr)); gap: 0.8rem; }
+.imp fieldset { border: 1px solid var(--line); border-radius: 8px; padding: 0.5rem 0.8rem; }
+.imp fieldset label { margin: 0.2rem 0.6rem 0.2rem 0; }
+.imp legend { color: var(--muted); padding: 0 0.3rem; }
+.imp .small { font-size: 0.82rem; }
+.imp .mute { padding: 0.1rem 0.4rem; }
+.imp .mute.off { opacity: 0.45; }
+.imp .transport { display: flex; flex-wrap: wrap; gap: 0.8rem; align-items: center; margin: 0.8rem 0 0.4rem; }
+.imp .roll-wrap { overflow-x: auto; border: 1px solid var(--line); border-radius: 8px; background: #15171d; }
+.imp #roll { height: 320px; width: auto; cursor: pointer; }
+.imp textarea { width: 100%; font-family: ui-monospace, monospace; padding: 0.5rem; }
+.imp #title { width: 24rem; max-width: 100%; padding: 0.3rem; }
+.imp .error { color: #ff8a8a; }
+
+.imp .recrow { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem; }
+.imp #rec.on { background: #ff5d5d; color: #101216; border-color: #ff5d5d; font-weight: 600; }
+.imp #rec-bpm { width: 4.5em; }
+.imp .level { display: inline-block; width: 8rem; height: 0.6rem; background: #23262e; border-radius: 3px; overflow: hidden; }
+.imp .level i { display: block; height: 100%; width: 0; background: #80ed99; }

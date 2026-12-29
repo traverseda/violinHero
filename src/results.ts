@@ -69,7 +69,7 @@ export function resultsHtml(session: Session, report: Report, cmp: Comparison, h
       ${report.stars < 2 && session.opts.speed > 0.45 ? '<button id="slower">Again, 10% slower</button>' : ''}
       ${report.stars === 3 && session.opts.mode === 'wait' ? '<button id="try-play">Try Play along</button>' : ''}
       ${report.stars === 3 && session.opts.tolerance > 15 ? '<button id="stricter">Again, stricter</button>' : ''}
-      <button id="export-history" title="Download your practice history as JSON">Export history</button>
+      <button id="export-history" title="Download everything the game keeps for you: runs, replays and your songs">Export your data</button>
     </p>
   </div>`
 }

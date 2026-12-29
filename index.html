@@ -26,17 +26,25 @@
     <label title="The computer plays perfectly, to try the game without a violin"><input id="demo" type="checkbox"> Demo</label>
     <label title="Each new note needs a bow change, heard as a short dip in loudness. Notes slurred together (_) do not. Untick if it misses your bow changes."><input id="bows" type="checkbox" checked> Bow changes</label>
     <label id="rec-label" title="Save each run's microphone audio (FLAC) and a log to recordings/, for checking the feedback against real playing. Dev server only."><input id="rec" type="checkbox"> Record runs <span id="rec-dot" class="rec-dot" hidden>● REC</span></label>
+    <span class="pomo" title="Practice timer: a block of practice, then a 5-minute break (15 minutes after every fourth block)">
+      <button id="pomo">Practice 25:00</button>
+      <select id="pomo-len" aria-label="Practice block length"><option value="15">15 min</option><option value="25" selected>25 min</option><option value="45">45 min</option></select>
+      <button id="pomo-reset" title="Reset the timer">×</button>
+      <span id="pomo-done" class="muted"></span>
+    </span>
     <span class="buttons">
       <button id="start" class="primary">Start</button>
       <button id="restart">Restart</button>
       <button id="tuner-open" title="Tune your strings (T)">Tuner</button>
       <button id="progress-open" title="Your skills and scores over time">Progress</button>
       <button id="replays-open" title="Play back your recent runs against the song">Replays</button>
+      <a class="button" href="import.html" title="Turn a recording, or one you make now, into a song">Import</a>
       <a class="button" href="guide.html" target="_blank" title="A real-size guide to print and put on your fingerboard">Note guide</a>
       <button id="capture-open" title="Record test exercises on a real violin, for tuning the detector">Capture</button>
     </span>
   </header>
 
+  <div id="notice" class="notice" hidden></div>
   <main>
     <section class="highway-wrap">
       <div class="playlog" title="Every note of this run, newest first. Click one to see it in the replay.">
@@ -96,14 +104,18 @@
     </aside>
   </main>
 
-  <details class="custom">
+  <details class="custom" id="custom-details">
     <summary>Your own songs</summary>
+    <p>The selected song: <button id="song-download">Download .song</button> <button id="song-edit">Edit a copy</button>
+      <button id="song-remove" hidden>Remove from my songs</button></p>
     <p>Write a song below, or open a <code>.song</code> file from your computer. Nothing you write here leaves your browser.
       <a href="https://github.com/traverseda/violinHero/blob/main/docs/song-format.md">The song format</a>.</p>
     <textarea id="custom-text" spellcheck="false" rows="10"></textarea>
     <p>
       <button id="custom-play">Use this song</button>
+      <button id="custom-save" title="Keep it in your songs (♪ in the song list)">Save to my songs</button>
       <label class="file">Open .song file <input id="custom-file" type="file" accept=".song,.txt,text/plain"></label>
+      <a class="button" href="import.html">Import from a recording…</a>
       <span id="custom-error" class="error"></span>
     </p>
   </details>

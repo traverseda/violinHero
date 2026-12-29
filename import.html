@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Violin Hero · import a recording</title>
+  <link rel="icon" href="/icon.svg">
+  <link rel="stylesheet" href="/src/style.css">
+  <link rel="stylesheet" href="/src/import.css">
+</head>
+<body class="importer">
+  <header>
+    <h1>Import a recording</h1>
+    <a class="button" href="./">Back to the game</a>
+  </header>
+  <main class="imp">
+    <section class="step">
+      <p>Pick an audio or video file with a violin in it, or record one. It is transcribed here in your browser and never uploaded.
+        Solo violin works best; with other instruments, the highest line is taken as the violin.</p>
+      <p class="recrow"><label class="file button">Choose a file <input id="file" type="file" accept="audio/*,video/*"></label>
+        <span class="muted">or</span>
+        <button id="rec">● Record</button>
+        <label><input type="checkbox" id="rec-click" checked> with a metronome at <input id="rec-bpm" type="number" value="80" min="40" max="200" step="1"> BPM,</label>
+        <label><select id="rec-meter"><option>2</option><option>3</option><option selected>4</option><option>6</option></select> beats a bar</label>
+        <span class="level"><i id="rec-level"></i></span>
+        <button id="rec-save" hidden>Download the recording (WAV)</button></p>
+      <p class="muted small">Recording: a bar of clicks counts you in, then play. With the metronome on, the song gets its tempo and bar lines from the clicks,
+        so there is nothing to guess. The clicks are too short and too high to be taken for notes, so speakers are fine.</p>
+      <p><span id="status" class="muted"></span></p>
+      <div class="bar"><div id="progress"></div></div>
+    </section>
+
+    <section id="work" class="step" hidden>
+      <div class="controls">
+        <fieldset>
+          <legend>Tracks</legend>
+          <label><input type="checkbox" id="use-top" checked> Top line <span id="n-top" class="muted"></span></label>
+          <button id="mute-top" class="mute" title="Mute in playback">🔊</button>
+          <br>
+          <label><input type="checkbox" id="use-below"> Below it <span id="n-below" class="muted"></span></label>
+          <button id="mute-below" class="mute" title="Mute in playback">🔊</button>
+          <p class="muted small">Ticked tracks go into the song. The speaker mutes a track in playback.</p>
+        </fieldset>
+        <fieldset>
+          <legend>Clean up</legend>
+          <label>Confidence <input id="min-amp" type="range" min="0.1" max="0.9" step="0.05" value="0.3"> <output id="min-amp-out"></output></label>
+          <label>Shortest note <input id="min-dur" type="range" min="0.03" max="0.5" step="0.01" value="0.1"> <output id="min-dur-out"></output></label>
+          <label title="Join a short piece to its neighbour on the same pitch: bow wobbles split held notes">Join fragments under <input id="join" type="range" min="0" max="0.5" step="0.05" value="0.25"> <output id="join-out"></output></label>
+          <label>Transpose <select id="transpose"><option value="-24">−2 octaves</option><option value="-12">−1 octave</option><option value="0">none</option><option value="12">+1 octave</option><option value="24">+2 octaves</option></select></label>
+        </fieldset>
+        <fieldset>
+          <legend>Tempo</legend>
+          <label>BPM <input id="bpm" type="number" min="30" max="240" step="0.5"></label>
+          <button id="detect">Detect</button>
+          <button id="half" title="Half the tempo">½</button><button id="double" title="Double the tempo">×2</button>
+          <label>Beat offset <input id="phase" type="range" min="0" max="1" step="0.01" value="0"></label>
+          <label>Meter <select id="meter"><option>2</option><option>3</option><option selected>4</option><option>6</option></select></label>
+          <label>Bar starts on beat <select id="downbeat"></select></label>
+          <label>Shortest value <select id="grid"><option value="1">1 beat</option><option value="0.5" selected>½ beat</option><option value="0.25">¼ beat</option></select></label>
+        </fieldset>
+      </div>
+
+      <div class="transport">
+        <button id="play" class="primary">▶ Play</button>
+        <label><input type="checkbox" id="hear-audio" checked> Recording</label>
+        <label><input type="checkbox" id="hear-tracks"> Tracks</label>
+        <label><input type="checkbox" id="hear-song" checked> The song (snapped to the beat)</label>
+        <span id="time" class="muted"></span>
+      </div>
+      <div class="roll-wrap" id="roll-wrap"><canvas id="roll"></canvas></div>
+      <p class="legend muted small">Grey: everything heard. Blue: top line. Amber: below. Outlined: the song, snapped to the beat. Lines: beats, bold at bar lines. Click the roll to play from there.</p>
+
+      <h3>The song</h3>
+      <label>Title <input id="title" type="text"></label>
+      <textarea id="song" rows="10" spellcheck="false"></textarea>
+      <p><span id="song-error" class="error"></span></p>
+      <p><button id="use" class="primary">Save to my songs and play it</button> <button id="download">Download .song</button>
+        <span class="muted small">Editing the text by hand is expected: fix what the ear says is wrong.</span></p>
+    </section>
+  </main>
+  <script type="module" src="/src/importPage.ts"></script>
+</body>
+</html>

@@ -84,6 +84,25 @@ fingered notes), timing, right notes, finding notes, steadiness and bow
 changes, each with a level and its trend. While you play, every note is added to the list beside the highway;
 click one to open the replay there.
 
+**Practice** in the header is a timer: 15, 25 or 45 minutes of practice,
+then a 5-minute break (15 after every fourth block), with a chime and a
+note when each ends. It counts your blocks for the day and shows the time
+left in the tab title. Click to pause; × resets it.
+
+**Import from a recording…** (under *Your own songs*) turns an audio or
+video file, or a recording you make there, into a song. It runs Basic
+Pitch, Spotify's open-source note transcriber, in your browser; nothing is
+uploaded. You choose which tracks go in (the top line is usually the
+violin), how much to clean up, and the tempo, and can play the recording
+against the result before saving it. Recording to its metronome gives the
+tempo and bar lines exactly, which is the easy way for a teacher to make an
+exercise: play it, save it, and send the student the `.song` file.
+
+Your own songs are kept in the browser (♪ in the song list). Any song can be
+downloaded as a `.song` file, and **Export your data** (on the Progress and
+results screens) saves your runs, replays and songs to one file; **Import
+data** merges such a file back in, keeping what is already there.
+
 **Note guide** opens a real-size guide to print: cut it out and slide it
 under the strings, or use its ruler to put tapes on the fingerboard. Set
 your string length (nut to bridge) first. The 3D fingerboard shows the same

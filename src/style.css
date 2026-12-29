@@ -9,7 +9,8 @@
   font-family: system-ui, sans-serif;
 }
 * { box-sizing: border-box; }
-body { margin: 0; background: var(--bg); color: var(--text); display: flex; flex-direction: column; height: 100vh; }
+/* The game fills the window; opening the song editor below it scrolls the page rather than squashing the game. */
+body { margin: 0; background: var(--bg); color: var(--text); display: flex; flex-direction: column; min-height: 100vh; }
 header { display: flex; flex-wrap: wrap; gap: 0.6rem 1.2rem; align-items: center; padding: 0.6rem 1rem; border-bottom: 1px solid var(--line); }
 h1 { font-size: 1.1rem; margin: 0 0.5rem 0 0; }
 label { color: var(--muted); font-size: 0.9rem; display: inline-flex; align-items: center; gap: 0.35rem; }
@@ -18,13 +19,14 @@ select, button { padding: 0.35rem 0.6rem; }
 button { cursor: pointer; }
 a.button { color: var(--text); background: #1d2028; border: 1px solid var(--line); border-radius: 6px; padding: 0.35rem 0.6rem; text-decoration: none; }
 a.button:hover { border-color: var(--muted); }
+label.button { color: var(--text); background: #1d2028; border: 1px solid var(--line); border-radius: 6px; padding: 0.35rem 0.6rem; cursor: pointer; font-size: 1rem; }
 button:hover { border-color: var(--muted); }
 button.primary { background: var(--accent); color: #101216; border-color: var(--accent); font-weight: 600; min-width: 5.5rem; }
 output { min-width: 3.2em; color: var(--text); }
 .buttons { display: inline-flex; gap: 0.5rem; margin-left: auto; }
 
-main { flex: 1; display: grid; grid-template-columns: minmax(300px, 1fr) minmax(260px, 440px); min-height: 0; }
-.highway-wrap { position: relative; min-height: 0; display: grid; grid-template-columns: minmax(0, 15rem) minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); }
+main { flex: 1 1 0; min-height: max(30rem, 70vh); display: grid; grid-template-columns: minmax(300px, 1fr) minmax(260px, 440px); }
+.highway-wrap { position: relative; min-height: 0; overflow: hidden; display: grid; grid-template-columns: minmax(0, 15rem) minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); }
 canvas { display: block; width: 100%; height: 100%; }
 aside { display: grid; grid-template-rows: 1.7fr 1fr auto auto; border-left: 1px solid var(--line); min-height: 0; }
 aside canvas { border-bottom: 1px solid var(--line); min-height: 0; }
@@ -55,7 +57,7 @@ aside canvas { border-bottom: 1px solid var(--line); min-height: 0; }
 .custom { padding: 0.6rem 1rem 1rem; border-top: 1px solid var(--line); }
 .custom summary { cursor: pointer; color: var(--muted); }
 .custom textarea { width: 100%; font-family: ui-monospace, monospace; font-size: 0.9rem; padding: 0.5rem; }
-.custom a { color: var(--accent); }
+.custom a:not(.button) { color: var(--accent); }
 .file input { display: none; }
 .file { border: 1px solid var(--line); border-radius: 6px; padding: 0.35rem 0.6rem; cursor: pointer; color: var(--text); background: #1d2028; }
 .error { color: #ff5d5d; }
@@ -202,3 +204,13 @@ button.on { border-color: var(--accent); color: var(--accent); }
 .progress .radar-legend span::before { content: ''; display: inline-block; width: 1.2em; height: 0.35em; vertical-align: middle; margin-right: 0.35em; background: var(--c); border-radius: 2px; }
 .progress .radar-legend .dash::before { background: none; border-top: 2px dashed #8a93a3; height: 0; }
 .progress .legend { display: flex; gap: 1rem; font-size: 0.85rem; margin: 0.2rem 0; }
+
+/* Practice timer */
+.pomo { display: inline-flex; align-items: center; gap: 0.3rem; }
+.pomo #pomo { font-variant-numeric: tabular-nums; min-width: 8.5rem; }
+.pomo #pomo.practice { border-color: #80ed99; color: #80ed99; }
+.pomo #pomo.break { border-color: #ffb703; color: #ffb703; }
+.pomo #pomo.paused { opacity: 0.6; }
+.pomo #pomo-done { font-size: 0.85rem; }
+.notice { position: fixed; top: 0.6rem; left: 50%; transform: translateX(-50%); z-index: 10; background: #1d2028; border: 1px solid var(--accent); border-radius: 10px; padding: 0.6rem 1rem; box-shadow: 0 4px 20px #0008; display: flex; gap: 1rem; align-items: center; max-width: min(36rem, 94vw); }
+.notice[hidden] { display: none; }
